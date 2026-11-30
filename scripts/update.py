@@ -958,7 +958,15 @@ def clear_all(work_dir: str):
 
 def run_ci(args) -> int:
     # create workdir
-    work_dir = os.path.join(DEFAULT_WORKDIR, args.source_repo)
+    # --source_repo 来自命令行/CI 变量，必须限制在 DEFAULT_WORKDIR 之内：
+    # 下面会 rmtree(work_dir)，不做校验时 `-sr ../../..` 能删掉任意目录。
+    base_workdir = os.path.realpath(DEFAULT_WORKDIR)
+    work_dir = os.path.realpath(os.path.join(base_workdir, args.source_repo))
+    if os.path.commonpath([base_workdir, work_dir]) != base_workdir or work_dir == base_workdir:
+        raise SystemExit(
+            f"invalid --source_repo {args.source_repo!r}: must be a single directory name "
+            f"under {DEFAULT_WORKDIR}"
+        )
     if os.path.exists(work_dir):
         shutil.rmtree(work_dir)
 
