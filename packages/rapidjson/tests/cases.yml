@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 rapidjson 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/rapidjson-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','rapidjson-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: header-version-check
+  description: rapidjson.h 头文件声明的版本必须与 PKG_VERSION 一致
+  category: smoke
+  cmd: python3 -c "import os,re,sys; pkg=os.environ['PKG_VERSION']; h=open(os.path.join(os.environ['CONDA_PREFIX'],'include','rapidjson','rapidjson.h')).read(); maj=re.search(r'#define RAPIDJSON_MAJOR_VERSION\s+(\d+)',h).group(1); mi=re.search(r'#define RAPIDJSON_MINOR_VERSION\s+(\d+)',h).group(1); pa=re.search(r'#define RAPIDJSON_PATCH_VERSION\s+(\d+)',h).group(1); v=maj+'.'+mi+'.'+pa; assert pkg==v or pkg.startswith(v+'.'), (pkg,v); print('header',v,'consistent with',pkg)"
+  timeout: 60
+- name: header-include-integrity
+  description: 头文件内部所有 include 引用必须都能解析，验证 header-only 库完整可用
+  category: functional
+  cmd: python3 -c "import os,re,sys; inc=os.path.join(os.environ['CONDA_PREFIX'],'include','rapidjson'); root=os.path.dirname(inc); files=[os.path.join(dp,f) for dp,_,fs in os.walk(inc) for f in fs if f.endswith('.h')]; pat=re.compile(r'#include\s+\x22([^\x22]+)\x22'); bad=[(f,r) for f in files for r in pat.findall(open(f).read()) if '...' not in r and not any(os.path.isfile(os.path.normpath(c)) for c in (os.path.join(os.path.dirname(f),r), os.path.join(root,r)))]; print('headers',len(files),'unresolved',len(bad)); [print('MISSING',f,r) for f,r in bad[:20]]; sys.exit(1 if bad else 0)"
+  timeout: 120
