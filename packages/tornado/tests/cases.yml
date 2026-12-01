@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 tornado 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/tornado-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','tornado-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-match
+  description: 导入 tornado 后模块版本必须等于申报版本
+  category: functional
+  cmd: python3 -c "import os,tornado; assert tornado.version==os.environ['PKG_VERSION'],(tornado.version,os.environ['PKG_VERSION']); print('tornado version',tornado.version)"
+  timeout: 60
+- name: async-http-roundtrip
+  description: 启动本地 tornado HTTP 服务并通过 AsyncHTTPClient 完成一次请求往返
+  category: functional
+  cmd: python3 -c "import tornado.ioloop,tornado.web,tornado.httpserver;from tornado.httpclient import AsyncHTTPClient;H=type('H',(tornado.web.RequestHandler,),{'get':lambda s:s.write('hello tornado')});app=tornado.web.Application([(r'/',H)]);socks=tornado.httpserver.HTTPServer(app).listen(0,'127.0.0.1');port=socks[0].getsockname()[1];loop=tornado.ioloop.IOLoop.current();out=[];AsyncHTTPClient().fetch('http://127.0.0.1:'+str(port)+'/',lambda r:(out.append(r.body),loop.stop()));loop.start();assert out==[b'hello tornado'],out;print('tornado HTTP roundtrip OK:',out[0].decode())"
+  timeout: 60
