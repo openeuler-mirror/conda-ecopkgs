@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 openmpi 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/openmpi-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','openmpi-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: libmpi-version
+  description: 通过 ctypes 加载 libmpi 并调用 MPI_Get_library_version，断言返回的库版本字符串含申报版本
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(p,'lib','libmpi.so*'))[0]; m=ctypes.CDLL(so); m.MPI_Get_library_version.restype=ctypes.c_int; m.MPI_Get_library_version.argtypes=[ctypes.c_char_p,ctypes.POINTER(ctypes.c_int)]; buf=ctypes.create_string_buffer(8192); ln=ctypes.c_int(0); rc=m.MPI_Get_library_version(buf,ctypes.byref(ln)); v=buf.value.decode(); print('libmpi version:',v); sys.exit(0 if rc==0 and '${PKG_VERSION}' in v else 1)"
+  timeout: 60
+- name: mpirun-launch
+  description: 用 mpirun 在本地拉起 2 个并行进程并断言两个 rank 均成功执行
+  category: integration
+  cmd: mpirun --allow-run-as-root --oversubscribe -n 2 echo openmpi-launch-ok 2>&1 | grep -c openmpi-launch-ok | grep -qx 2
+  timeout: 120
