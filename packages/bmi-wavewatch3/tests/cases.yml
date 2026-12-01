@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 bmi-wavewatch3 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bmi-wavewatch3-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: api-version
+  description: Python 包 __version__ 必须与申报的版本一致
+  category: functional
+  cmd: python3 -c "import os, bmi_wavewatch3; v=bmi_wavewatch3.__version__; assert v == os.environ['PKG_VERSION'], (v, os.environ['PKG_VERSION']); print('bmi_wavewatch3', v)"
+  timeout: 60
+- name: construct-source-url
+  description: 用 SOURCES 数据源类构造 WAVEWATCH III 数据下载 URL 并校验结果
+  category: functional
+  cmd: python3 -c "from bmi_wavewatch3 import SOURCES; u=str(SOURCES['multigrid']('2010-05-22','hs',grid='glo_30m')); assert u.endswith('multi_1.glo_30m.hs.201005.grb2'), u; print(u)"
+  timeout: 60
+- name: wavewatch3-state
+  description: 实例化 WaveWatch3 对象并校验日期、网格与数据源等状态属性
+  category: functional
+  cmd: python3 -c "from bmi_wavewatch3 import WaveWatch3; w=WaveWatch3('2010-05-22', grid='glo_30m', source='multigrid', lazy=True); assert w.date=='2010-05-22T00:00', w.date; assert w.grid=='glo_30m'; assert w.source=='multigrid'; print(repr(w))"
+  timeout: 60
+- name: cli-info
+  description: ww3 info 子命令必须输出 multigrid 数据源的最小日期元信息
+  category: integration
+  cmd: ww3 info | grep -q "min_date = '2005-02-01'"
+  timeout: 60
