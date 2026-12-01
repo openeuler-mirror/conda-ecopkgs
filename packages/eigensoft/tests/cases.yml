@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 eigensoft 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/eigensoft-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','eigensoft-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: convertf-eigenstrat-roundtrip
+  description: 用 convertf 把一个最小 EIGENSTRAT 数据集转换为 EIGENSTRAT 并断言输出的 SNP/个体/基因型记录完整且内容一致
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap "rm -rf \"$d\"" EXIT && printf "11100\n01212\n21101\n00122\n21100\n00111\n22110\n" > "$d/in.geno" && printf "rs0 11 0.0 0 A C\nrs1 11 0.001 1000 A G\nrs2 11 0.002 2000 A T\nrs3 11 0.003 3000 C A\nrs4 11 0.004 4000 G A\nrs5 11 0.005 5000 T A\nrs6 11 0.006 6000 G T\n" > "$d/in.snp" && printf "SAMP0 F Case\nSAMP1 M Case\nSAMP2 F Control\nSAMP3 M Control\nSAMP4 F Control\n" > "$d/in.ind" && printf "genotypename: %s/in.geno\nsnpname: %s/in.snp\nindivname: %s/in.ind\noutputformat: EIGENSTRAT\ngenooutfilename: %s/out.geno\nsnpoutfilename: %s/out.snp\nindoutfilename: %s/out.ind\n" "$d" "$d" "$d" "$d" "$d" "$d" > "$d/par" && convertf -p "$d/par" >/dev/null && test "$(wc -l < "$d/out.snp")" -eq 7 && test "$(wc -l < "$d/out.ind")" -eq 5 && test "$(wc -l < "$d/out.geno")" -eq 7 && grep -qx 11100 "$d/out.geno" && grep -qx 22110 "$d/out.geno" && echo convertf eigenstrat roundtrip ok'
+  timeout: 120
