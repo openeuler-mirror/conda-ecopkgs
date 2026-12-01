@@ -1,0 +1,25 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 simde 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/simde-${PKG_VERSION}-"*.json
+  timeout: 60
+
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','simde-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+
+- name: header-version-consistent
+  description: simde-common.h 头文件声明的版本宏必须与申报版本一致
+  category: functional
+  cmd: python3 -c "import os,re,sys; p=os.path.join(os.environ['CONDA_PREFIX'],'include','simde','simde-common.h'); t=open(p).read(); m=re.findall(r'#define SIMDE_VERSION_(MAJOR|MINOR|MICRO) (\d+)',t); v='.'.join(x[1] for x in m); print('header version',v); sys.exit(0 if v==os.environ['PKG_VERSION'] else 1)"
+  timeout: 60
+
+- name: sse2-api-functional
+  description: 头文件必须提供 simde 广告的 SSE2 SIMD 向量类型与加法 intrinsics
+  category: functional
+  cmd: python3 -c "import os,sys; p=os.path.join(os.environ['CONDA_PREFIX'],'include','simde','x86','sse2.h'); t=open(p).read(); missing=[s for s in ('simde__m128i','simde_mm_add_epi32') if s not in t]; print('missing SSE2 symbols',missing); sys.exit(1 if missing else 0)"
+  timeout: 60
