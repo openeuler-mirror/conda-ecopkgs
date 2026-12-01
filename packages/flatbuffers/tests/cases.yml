@@ -1,0 +1,12 @@
+# generated-by: auto-upgrade
+cases:
+- name: flatc-version
+  description: 校验 flatc 报告的版本号与申报版本一致
+  category: smoke
+  cmd: flatc --version 2>&1 | grep -qF "${PKG_VERSION}"
+  timeout: 60
+- name: compile-schema
+  description: 用 flatc 编译最小 FlatBuffers schema 并校验生成的 C++ 头文件
+  category: functional
+  cmd: t=$(mktemp -d) && printf 'table Monster { hp:short; }\nroot_type Monster;\n' > "$t/schema.fbs" && flatc --cpp -o "$t" "$t/schema.fbs" && test -f "$t/schema_generated.h" && grep -q "Monster" "$t/schema_generated.h" && rm -rf "$t" && echo ok
+  timeout: 120
