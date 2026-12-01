@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: openssl CLI 报告的版本必须等于申报版本
+  category: smoke
+  cmd: 'openssl version 2>&1 | grep -q "${PKG_VERSION}"'
+  timeout: 60
+- name: libcrypto-version-api
+  description: 通过 libcrypto 的 OpenSSL_version API 读取的版本必须等于申报版本
+  category: smoke
+  cmd: "python3 -c \"import glob,ctypes,os; L=ctypes.CDLL(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libcrypto*.so*'))[0]); L.OpenSSL_version.argtypes=[ctypes.c_int]; L.OpenSSL_version.restype=ctypes.c_char_p; v=L.OpenSSL_version(0).decode(); assert os.environ['PKG_VERSION'] in v, ('openssl %s != %s'%(v,os.environ['PKG_VERSION'])); print('openssl version', v)\""
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','openssl-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: sha256-digest
+  description: 用 openssl dgst 计算已知输入 abc 的 SHA-256，校验摘要必须等于标准值
+  category: functional
+  cmd: 'printf "abc" | openssl dgst -sha256 | grep -q "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"'
+  timeout: 60
+- name: encrypt-decrypt-roundtrip
+  description: 用 openssl enc 对称加密后再解密，明文必须无损还原
+  category: functional
+  cmd: 't=$(mktemp -d); printf "openssl-functional-test-secret" > "$t/plain"; openssl enc -aes-256-cbc -pbkdf2 -pass pass:testpass -in "$t/plain" -out "$t/cipher" && openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:testpass -in "$t/cipher" -out "$t/dec" && grep -q "openssl-functional-test-secret" "$t/dec"; r=$?; rm -rf "$t"; exit $r'
+  timeout: 120
