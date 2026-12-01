@@ -1,0 +1,12 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: zstd CLI 报告版本必须包含申报版本号
+  category: functional
+  cmd: zstd --version 2>&1 | grep -qF "v${PKG_VERSION}" && echo "zstd ${PKG_VERSION} ok"
+  timeout: 60
+- name: roundtrip-compression
+  description: 压缩后再解压必须还原出原始内容
+  category: functional
+  cmd: d=$(mktemp -d) && printf 'hello zstd functional roundtrip\n' > "$d/in.txt" && zstd -q -f "$d/in.txt" -o "$d/in.zst" && zstd -d -q -f "$d/in.zst" -o "$d/out.txt" && test "$(cat "$d/out.txt")" = "hello zstd functional roundtrip" && rm -rf "$d" && echo zstd-roundtrip-ok
+  timeout: 120
