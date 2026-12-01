@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-check
+  description: Verify the ecCodes version reported by codes_info matches the package version
+  category: smoke
+  cmd: codes_info -v 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: grib-decode-sample
+  description: Decode bundled GRIB1 and GRIB2 samples with grib_get and verify edition and grid type
+  category: functional
+  cmd: d="$(codes_info -s)"; [ "$(grib_get -p edition "$d/regular_ll_pl_grib2.tmpl")" = "2" ] && [ "$(grib_get -p edition "$d/regular_ll_pl_grib1.tmpl")" = "1" ] && [ "$(grib_get -p gridType "$d/regular_ll_pl_grib2.tmpl")" = "regular_ll" ]
+  timeout: 120
+- name: bufr-decode-sample
+  description: Decode the bundled BUFR4 sample with bufr_get and verify it is BUFR edition 4
+  category: functional
+  cmd: d="$(codes_info -s)"; [ "$(bufr_get -p edition "$d/BUFR4.tmpl")" = "4" ]
+  timeout: 60
