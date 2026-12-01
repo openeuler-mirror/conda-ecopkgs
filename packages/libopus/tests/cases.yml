@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libopus 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libopus-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: native-version
+  description: 通过 opus_get_version_string 校验动态库上报的版本包含申报版本
+  category: functional
+  cmd: python3 -c "import ctypes,os,glob,ctypes.util as cu; c=ctypes; cands=[x for x in glob.glob(os.path.join(os.environ.get('CONDA_PREFIX',''),'lib','libopus.so*')) if os.path.isfile(x)]; cands=cands or ([cu.find_library('opus')] if cu.find_library('opus') else []); assert cands,'libopus not found'; lib=c.CDLL(cands[0]); lib.opus_get_version_string.restype=c.c_char_p; v=lib.opus_get_version_string().decode(); assert os.environ['PKG_VERSION'] in v,(os.environ['PKG_VERSION'],v); print(v)"
+  timeout: 120
+- name: encode-decode-roundtrip
+  description: 用 ctypes 调用 libopus 完成一段 20ms 正弦信号的编码再解码，校验往返成功
+  category: functional
+  cmd: python3 -c "import ctypes,os,glob,math,ctypes.util as cu; c=ctypes; cands=[x for x in glob.glob(os.path.join(os.environ.get('CONDA_PREFIX',''),'lib','libopus.so*')) if os.path.isfile(x)]; cands=cands or ([cu.find_library('opus')] if cu.find_library('opus') else []); assert cands,'libopus not found'; lib=c.CDLL(cands[0]); lib.opus_encoder_create.argtypes=[c.c_int,c.c_int,c.c_int,c.POINTER(c.c_int)]; lib.opus_encoder_create.restype=c.c_void_p; lib.opus_decoder_create.argtypes=[c.c_int,c.c_int,c.POINTER(c.c_int)]; lib.opus_decoder_create.restype=c.c_void_p; lib.opus_encode.argtypes=[c.c_void_p,c.POINTER(c.c_int16),c.c_int,c.POINTER(c.c_ubyte),c.c_int]; lib.opus_encode.restype=c.c_int; lib.opus_decode.argtypes=[c.c_void_p,c.POINTER(c.c_ubyte),c.c_int,c.POINTER(c.c_int16),c.c_int,c.c_int]; lib.opus_decode.restype=c.c_int; err=c.c_int(); enc=lib.opus_encoder_create(48000,1,2048,c.byref(err)); assert enc,err.value; dec=lib.opus_decoder_create(48000,1,c.byref(err)); assert dec,err.value; N=960; pcm=(c.c_int16*N)(*[int(3000*math.sin(2*3.141592653589793*440*i/48000)) for i in range(N)]); data=(c.c_ubyte*4000)(); n=lib.opus_encode(enc,pcm,N,data,4000); assert n>0,'encode failed'; out=(c.c_int16*N)(); m=lib.opus_decode(dec,data,n,out,N,0); assert m==N,(m,N); print('opus encode/decode roundtrip ok')"
+  timeout: 120
