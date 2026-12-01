@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-report
+  description: pilon 启动后报告的版本必须等于申报版本
+  category: smoke
+  cmd: pilon --version 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','pilon-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: jar-integrity
+  description: 通过启动器定位 pilon.jar 并校验其主类完整可加载
+  category: functional
+  cmd: j=$(pilon --jar_dir) && python3 -c "import sys,zipfile; n=zipfile.ZipFile(sys.argv[1]).namelist(); assert 'org/broadinstitute/pilon/Pilon.class' in n; print('jar entries', len(n))" "$j"
+  timeout: 120
+- name: help-usage
+  description: 帮助信息必须包含核心参数 --genome 与 --bam
+  category: functional
+  cmd: pilon --help 2>&1 | grep -q -- "--genome" && pilon --help 2>&1 | grep -q -- "--bam"
+  timeout: 120
