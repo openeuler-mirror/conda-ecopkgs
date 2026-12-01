@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 protobuf 包版本必须等于申报版本
+  category: smoke
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/protobuf-${PKG_VERSION}-"*.json >/dev/null'
+  timeout: 60
+- name: python-import-version
+  description: 导入 google.protobuf 并断言运行时版本等于申报版本
+  category: functional
+  cmd: python3 -c "import os,sys,google.protobuf; v=google.protobuf.__version__; e=os.environ['PKG_VERSION']; print('protobuf',v,'expected',e); sys.exit(0 if v==e else 1)"
+  timeout: 60
+- name: serialize-roundtrip
+  description: 用 timestamp_pb2 完成消息序列化与反序列化往返，校验字段值保持一致
+  category: functional
+  cmd: python3 -c "from google.protobuf import timestamp_pb2; t=timestamp_pb2.Timestamp(); t.seconds=1700000000; t.nanos=123; data=t.SerializeToString(); r=timestamp_pb2.Timestamp(); r.ParseFromString(data); assert r.seconds==1700000000 and r.nanos==123, (r.seconds,r.nanos); print('protobuf roundtrip ok', len(data), 'bytes')"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','protobuf-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
