@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: Verify the installed ABySS package version matches PKG_VERSION
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/abyss-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: Verify all files declared in conda metadata exist on disk
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','abyss-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-check
+  description: Verify abyss-fac reports the installed ABySS version
+  category: smoke
+  cmd: 'abyss-fac --version 2>&1 | grep -q "${PKG_VERSION}"'
+  timeout: 60
+- name: fac-stats
+  description: Compute contiguity statistics of a synthetic FASTA and assert count/N50/sum
+  category: functional
+  cmd: 'f=$(mktemp); printf ''>a\nACGTACGTACGT\n>b\nACGTACGT\n>c\nACGT\n'' > "$f"; abyss-fac -s 1 "$f" | grep -qE ''^3[[:space:]]+3[[:space:]]+2[[:space:]]+4[[:space:]]+8[[:space:]]+8[[:space:]]+12[[:space:]]+9[[:space:]]+12[[:space:]]+24''; rc=$?; rm -f "$f"; exit $rc'
+  timeout: 60
