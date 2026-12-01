@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 psipred 版本必须等于申报的 PKG_VERSION
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/psipred-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的 psipred 包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','psipred-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: single-sequence-prediction
+  description: 用 seq2mtx/psipred/psipass2 走通单序列二级结构预测流水线并断言生成 horiz 输出
+  category: functional
+  cmd: d=$(mktemp -d); printf '>test\nMKTAYIAKQRQISFVKSHFSRQDILDLWQYHQGDYVRSLQRVLQNKLQGE' > "$d/seq.fasta"; seq2mtx "$d/seq.fasta" > "$d/in.mtx" && psipred "$d/in.mtx" "$CONDA_PREFIX/share/psipred/data/weights.dat" "$CONDA_PREFIX/share/psipred/data/weights.dat2" "$CONDA_PREFIX/share/psipred/data/weights.dat3" > "$d/pass1.ss" && psipass2 "$CONDA_PREFIX/share/psipred/data/weights_p2.dat" 1 1.0 1.0 "$d/out.ss2" "$d/pass1.ss" > "$d/out.horiz" && grep -q '^Pred:' "$d/out.horiz" && grep -q '^Conf:' "$d/out.horiz" && grep -q '^  AA:' "$d/out.horiz"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
