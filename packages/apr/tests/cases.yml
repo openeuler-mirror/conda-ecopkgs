@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 apr 版本必须与申报版本一致
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/apr-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','apr-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: apr-config-version
+  description: apr-1-config --version 输出必须包含申报版本号
+  category: smoke
+  cmd: 'apr-1-config --version | grep -F "${PKG_VERSION}"'
+  timeout: 60
+- name: apr-config-flags
+  description: apr-1-config 能输出真实可用的头文件目录与链接库参数
+  category: functional
+  cmd: 'inc=$(apr-1-config --includedir); test -f "$inc/apr.h" && apr-1-config --link-ld | grep -q "apr-1"'
+  timeout: 60
+- name: apr-library-init
+  description: 通过 ctypes 加载 libapr 调用 apr_version_string 与 apr_initialize 验证真实运行
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; libs=glob.glob(os.path.join(p,'lib','libapr-1.so*')); sys.exit(1) if not libs else None; lib=ctypes.CDLL(libs[0]); lib.apr_version_string.restype=ctypes.c_char_p; v=lib.apr_version_string().decode(); print('apr_version_string',v); sys.exit(1) if os.environ['PKG_VERSION'] not in v else None; st=lib.apr_initialize(); print('apr_initialize status',st); lib.apr_terminate(); sys.exit(0 if st==0 else 1)"
+  timeout: 120
