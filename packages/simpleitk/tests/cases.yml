@@ -1,0 +1,25 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 simpleitk 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/simpleitk-${PKG_VERSION}-"*.json
+  timeout: 60
+
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','simpleitk-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+
+- name: version-consistent
+  description: SimpleITK 运行时版本字符串必须与申报版本一致
+  category: functional
+  cmd: python3 -c "import SimpleITK as sitk,os,sys; v=sitk.Version_VersionString(); print('runtime version',v); sys.exit(0 if v.startswith(os.environ['PKG_VERSION']) else 1)"
+  timeout: 60
+
+- name: image-filter-functional
+  description: 通过 GaussianSource 生成图像并执行 DiscreteGaussian 滤波验证核心功能
+  category: functional
+  cmd: python3 -c "import SimpleITK as sitk,sys; img=sitk.GaussianSource(sitk.sitkFloat32,[64,64]); out=sitk.DiscreteGaussian(img,1.0); arr=sitk.GetArrayFromImage(out); print('array shape',arr.shape); sys.exit(0 if arr.shape==(64,64) else 1)"
+  timeout: 120
