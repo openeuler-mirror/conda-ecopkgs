@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: ncks 报告的 NCO 版本必须等于申报版本
+  category: smoke
+  cmd: 'ncks --version 2>&1 | grep -F "${PKG_VERSION}"'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','nco-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: ncks-hyperslab
+  description: 用 ncgen 生成 netCDF 文件后，ncks 按维度抽取子集并校验剩余数据值
+  category: functional
+  cmd: 't=$(mktemp -d) && printf "netcdf sample {\ndimensions:\n time=3;\n lat=2;\nvariables:\n int temp(time,lat);\ndata:\n temp=10,20,30,40,50,60;\n}\n" > "$t/in.cdl" && ncgen -o "$t/in.nc" "$t/in.cdl" && ncks -O -d time,0 -v temp "$t/in.nc" "$t/sub.nc" && ncdump -v temp "$t/sub.nc" | grep -F "10, 20"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
+- name: ncap2-arith
+  description: ncap2 对变量做算术运算生成新变量并校验计算结果
+  category: functional
+  cmd: 't=$(mktemp -d) && printf "netcdf sample {\ndimensions:\n time=2;\nvariables:\n int temp(time);\ndata:\n temp=7,11;\n}\n" > "$t/in.cdl" && ncgen -o "$t/in.nc" "$t/in.cdl" && ncap2 -O -s "double_temp=temp*2" "$t/in.nc" "$t/out.nc" && ncdump -v double_temp "$t/out.nc" | grep -F "14, 22"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
