@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 snappy 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/snappy-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','snappy-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compress-roundtrip
+  description: 通过 libsnappy C API 完成真实压缩与解压往返并校验数据一致
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; libs=sorted(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libsnappy.so*'))); assert libs, 'libsnappy not found'; lib=ctypes.CDLL(libs[0]); lib.snappy_max_compressed_length.argtypes=[ctypes.c_size_t]; lib.snappy_max_compressed_length.restype=ctypes.c_size_t; lib.snappy_compress.argtypes=[ctypes.c_char_p,ctypes.c_size_t,ctypes.c_char_p,ctypes.POINTER(ctypes.c_size_t)]; lib.snappy_compress.restype=ctypes.c_int; lib.snappy_uncompressed_length.argtypes=[ctypes.c_char_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t)]; lib.snappy_uncompressed_length.restype=ctypes.c_int; lib.snappy_uncompress.argtypes=[ctypes.c_char_p,ctypes.c_size_t,ctypes.c_char_p,ctypes.POINTER(ctypes.c_size_t)]; lib.snappy_uncompress.restype=ctypes.c_int; data=b'openEuler snappy functional round-trip '*64; n=len(data); maxlen=lib.snappy_max_compressed_length(n); cbuf=ctypes.create_string_buffer(maxlen); clen=ctypes.c_size_t(maxlen); r=lib.snappy_compress(data,n,cbuf,ctypes.byref(clen)); assert r==0, r; ul=ctypes.c_size_t(); r=lib.snappy_uncompressed_length(cbuf,clen.value,ctypes.byref(ul)); assert r==0 and ul.value==n, r; outlen=ctypes.c_size_t(ul.value); ubuf=ctypes.create_string_buffer(ul.value); r=lib.snappy_uncompress(cbuf,clen.value,ubuf,ctypes.byref(outlen)); assert r==0 and outlen.value==n and ubuf.raw[:n]==data, r; print('snappy round-trip ok, %d -> %d bytes' % (n, clen.value))"
+  timeout: 120
