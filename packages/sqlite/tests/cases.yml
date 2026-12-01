@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: sqlite3 CLI 报告版本必须包含申报版本号
+  category: functional
+  cmd: sqlite3 --version 2>&1 | grep -qF "${PKG_VERSION}" && echo "sqlite ${PKG_VERSION} ok"
+  timeout: 60
+- name: cli-crud-roundtrip
+  description: 通过 CLI 建表、写入并查询，断言返回的数据内容正确
+  category: functional
+  cmd: d=$(mktemp -d) && sqlite3 "$d/t.db" "CREATE TABLE t(id INTEGER PRIMARY KEY, name TEXT); INSERT INTO t(name) VALUES ('alice'),('bob');" && test "$(sqlite3 "$d/t.db" 'SELECT count(*) FROM t;')" = "2" && test "$(sqlite3 "$d/t.db" 'SELECT name FROM t WHERE id=1;')" = "alice" && rm -rf "$d" && echo sqlite-cli-roundtrip-ok
+  timeout: 120
+- name: python-module-functional
+  description: 通过 Python sqlite3 模块在内存库中执行写读并断言行数
+  category: functional
+  cmd: python3 -c "import sqlite3; c=sqlite3.connect(':memory:'); c.execute('CREATE TABLE t(x)'); c.execute('INSERT INTO t VALUES (1),(2),(3)'); n=c.execute('SELECT count(*) FROM t').fetchone()[0]; assert n==3, n; print('sqlite3-python-ok')"
+  timeout: 60
