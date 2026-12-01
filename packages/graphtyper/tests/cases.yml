@@ -1,0 +1,12 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-help
+  description: 确认 graphtyper 帮助信息输出的版本号与当前安装版本一致
+  category: smoke
+  cmd: "graphtyper --help | grep -q \"${PKG_VERSION}\""
+  timeout: 60
+- name: construct-graph
+  description: 使用合成的 FASTA 参考序列与索引构造 pangenome 图并校验输出图文件非空
+  category: functional
+  cmd: "d=$(mktemp -d) && printf '>ctg1\\nAAGCCCAATAAACCACTCTGACTGGCCGAATAGGGATATAGGCAACGACATGTGCGGCGACCCTTGCGACAGTGACGCTTTCGCCGTTGCCTAAACCTATTTGAAGGAGTCTAGCAGCCGCAGTAAGGCACAATACCTCGTCCGTGTTACCAGACCAAACAAGACGTCCTCTTCAATGTTTAAATGACCCTCTCGTCATA\\n' > $d/ref.fa && printf 'ctg1\\t200\\t6\\t200\\t201\\n' > $d/ref.fa.fai && graphtyper construct $d/graph $d/ref.fa ctg1:1-200 -v > $d/log 2>&1 && test -s $d/graph && grep -q 'Graph saved at' $d/log && rm -rf $d"
+  timeout: 120
