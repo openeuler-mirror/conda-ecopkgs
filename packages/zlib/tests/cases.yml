@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 zlib 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/zlib-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','zlib-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: zlib-version
+  description: 通过 ctypes 加载 libz 并断言 zlibVersion() 与申报版本一致
+  category: functional
+  cmd: python3 -c "import ctypes,os; z=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libz.so')); z.zlibVersion.restype=ctypes.c_char_p; v=z.zlibVersion().decode(); assert v==os.environ['PKG_VERSION'],'version mismatch '+v+' != '+os.environ['PKG_VERSION']; print('ok zlib='+v)"
+  timeout: 60
+- name: compress-decompress-roundtrip
+  description: 通过 ctypes 调用 compress/uncompress 完成压缩解压，内容必须无损还原
+  category: functional
+  cmd: python3 -c "import ctypes,os; p=os.environ['CONDA_PREFIX']; z=ctypes.CDLL(os.path.join(p,'lib','libz.so')); data=b'zlib functional roundtrip content '*100; src=ctypes.create_string_buffer(data); slen=ctypes.c_ulong(len(data)); z.compressBound.argtypes=[ctypes.c_ulong]; z.compressBound.restype=ctypes.c_ulong; clen=ctypes.c_ulong(z.compressBound(slen)); dst=ctypes.create_string_buffer(clen.value); z.compress.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_ulong),ctypes.c_void_p,ctypes.c_ulong]; z.compress.restype=ctypes.c_int; assert z.compress(dst,ctypes.byref(clen),src,slen)==0,'compress failed'; out=ctypes.create_string_buffer(len(data)); olen=ctypes.c_ulong(len(data)); z.uncompress.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_ulong),ctypes.c_void_p,ctypes.c_ulong]; z.uncompress.restype=ctypes.c_int; assert z.uncompress(out,ctypes.byref(olen),dst,clen)==0,'uncompress failed'; assert out.raw[:olen.value]==data,'data mismatch'; print('ok compress/uncompress roundtrip')"
+  timeout: 120
