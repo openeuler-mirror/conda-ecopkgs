@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 canu 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/canu-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','canu-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-smoke
+  description: canu -version 能正常输出运行版本信息
+  category: smoke
+  cmd: canu -version 2>&1 | grep -q canu
+  timeout: 60
+- name: list-options
+  description: canu -options 能列出完整参数表并包含 genomeSize 参数
+  category: functional
+  cmd: canu -options 2>/dev/null | grep -q genomeSize
+  timeout: 120
+- name: seqstore-roundtrip
+  description: 用 sqStoreCreate 从 FASTA 构建序列库并用 sqStoreDumpFASTQ 回读还原 reads 完成一次真实数据处理
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>read1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/reads.fa" && sqStoreCreate -o "$d/test.seqStore" -raw -pacbio lib1 "$d/reads.fa" >/dev/null 2>&1 && sqStoreDumpFASTQ -S "$d/test.seqStore" -o - -fastq 2>/dev/null | grep -q 'read1'; rc=$?; rm -rf "$d"; test $rc -eq 0
+  timeout: 120
