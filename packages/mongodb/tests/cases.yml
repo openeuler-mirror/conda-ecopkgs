@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: mongod 服务端报告的版本号必须等于申报版本
+  category: smoke
+  cmd: mongod --version | grep -F "v${PKG_VERSION}"
+  timeout: 60
+- name: mongos-version
+  description: mongos 路由器的版本号必须等于申报版本
+  category: smoke
+  cmd: mongos --version | grep -F "v${PKG_VERSION}"
+  timeout: 60
+- name: mongod-functional
+  description: 启动 mongod 服务端并等待其就绪响应连接后优雅关闭，校验数据库服务真实可用
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap "rm -rf $d" EXIT && mkdir -p "$d/db" && mongod --dbpath "$d/db" --logpath "$d/mongod.log" --fork --bind_ip 127.0.0.1 --port 27018 >/dev/null 2>&1 && { ok=0; for i in $(seq 1 30); do if grep -q "Waiting for connections" "$d/mongod.log"; then ok=1; break; fi; sleep 1; done; [ "$ok" = 1 ]; } && mongod --shutdown --dbpath "$d/db" >/dev/null 2>&1 && echo mongod-functional-ok'
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','mongodb-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
