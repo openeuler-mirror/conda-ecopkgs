@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 apptainer 版本必须与申报版本一致
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/apptainer-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','apptainer-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: apptainer-version
+  description: apptainer version 输出必须包含申报版本号
+  category: smoke
+  cmd: 'apptainer version | grep -F "${PKG_VERSION}"'
+  timeout: 120
+- name: apptainer-config
+  description: apptainer config global 能正常解析并输出合并后的全局配置
+  category: functional
+  cmd: 'apptainer config global | grep -q "allow setuid"'
+  timeout: 120
