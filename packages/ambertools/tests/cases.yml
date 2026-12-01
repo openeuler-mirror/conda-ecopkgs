@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 ambertools 版本必须等于申报版本 PKG_VERSION
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/ambertools-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','ambertools-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-tleap-build
+  description: 用 ff14SB 力场通过 tleap 构建封端丙氨酸并保存 Amber 拓扑与坐标文件
+  category: functional
+  cmd: d=$(mktemp -d) && printf '%s\n' 'source leaprc.protein.ff14SB' 'mol = sequence { ACE ALA NME }' 'saveAmberParm mol mol.prmtop mol.inpcrd' 'quit' > $d/leap.in && (cd $d && AMBERHOME=$CONDA_PREFIX tleap -f leap.in > tleap.log 2>&1) && test -s $d/mol.prmtop && test -s $d/mol.inpcrd; rc=$?; rm -rf $d; exit $rc
+  timeout: 120
+- name: functional-pdb4amber
+  description: 用最小丙氨酸 PDB 跑通 pdb4amber 清洗流程并断言输出仍含 ATOM 记录
+  category: functional
+  cmd: d=$(mktemp -d) && printf '%s\n' 'ATOM      1  N   ALA A   1       0.000   0.000   0.000  1.00  0.00           N' 'ATOM      2  CA  ALA A   1       1.458   0.000   0.000  1.00  0.00           C' 'ATOM      3  C   ALA A   1       2.000   1.420   0.000  1.00  0.00           C' 'ATOM      4  O   ALA A   1       3.200   1.600   0.000  1.00  0.00           O' 'ATOM      5  CB  ALA A   1       2.000  -0.800   1.200  1.00  0.00           C' 'TER' 'END' > $d/in.pdb && pdb4amber -i $d/in.pdb -o $d/out.pdb > $d/pdb4amber.log 2>&1 && test -s $d/out.pdb && grep -q '^ATOM' $d/out.pdb; rc=$?; rm -rf $d; exit $rc
+  timeout: 120
