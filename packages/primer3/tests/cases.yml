@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-about
+  description: primer3_core --about 输出的发布字符串必须包含 PKG_VERSION
+  category: functional
+  cmd: primer3_core --about | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: primer-design
+  description: 用示例模板实际设计 PCR 引物，并断言输出包含左右引物序列与产物长度
+  category: functional
+  cmd: o=$(printf 'SEQUENCE_ID=example\nSEQUENCE_TEMPLATE=tattggtgaagcctcaggtagtgcagaatatgaaacttcaggatccagtgggcatgctactggtagtgctgccggccttacaggcattatggtggcaaagtcgacagagttta\nPRIMER_TASK=generic\nPRIMER_PICK_LEFT_PRIMER=1\nPRIMER_PICK_INTERNAL_OLIGO=0\nPRIMER_PICK_RIGHT_PRIMER=1\nPRIMER_OPT_SIZE=20\nPRIMER_MIN_SIZE=18\nPRIMER_MAX_SIZE=22\nPRIMER_PRODUCT_SIZE_RANGE=75-150\nPRIMER_EXPLAIN_FLAG=1\n=\n' | primer3_core); printf '%s\n' "$o" | grep -Eq 'PRIMER_LEFT_0_SEQUENCE=[ACGT]+' && printf '%s\n' "$o" | grep -Eq 'PRIMER_RIGHT_0_SEQUENCE=[ACGT]+' && printf '%s\n' "$o" | grep -q 'PRIMER_PAIR_0_PRODUCT_SIZE='
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','primer3-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
