@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libavif 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libavif-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libavif-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: c-api-version
+  description: 通过 C API 读取的 libavif 版本字符串必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import ctypes,os; L=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libavif.so')); L.avifVersion.restype=ctypes.c_char_p; v=L.avifVersion().decode(); e=os.environ['PKG_VERSION']; assert v==e,'libavif version %s != %s'%(v,e); print('libavif version',v)"
+  timeout: 60
+- name: functional-roundtrip
+  description: 通过 C API 完成 64x64 图像编码与解码的往返一致性校验
+  category: functional
+  cmd: python3 -c "import ctypes,os; U=ctypes.c_uint32; P=ctypes.c_void_p; RW=type('RW',(ctypes.Structure,),{'_fields_':[('data',ctypes.POINTER(ctypes.c_uint8)),('size',ctypes.c_size_t)]}); IM=type('IM',(ctypes.Structure,),{'_fields_':[('width',U),('height',U)]}); L=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libavif.so')); L.avifImageCreate.restype=P; L.avifImageCreate.argtypes=[U,U,U,ctypes.c_int]; L.avifImageCreateEmpty.restype=P; L.avifImageAllocatePlanes.restype=ctypes.c_int; L.avifImageAllocatePlanes.argtypes=[P,U]; L.avifImageDestroy.argtypes=[P]; L.avifEncoderCreate.restype=P; L.avifEncoderWrite.restype=ctypes.c_int; L.avifEncoderWrite.argtypes=[P,P,ctypes.POINTER(RW)]; L.avifEncoderDestroy.argtypes=[P]; L.avifDecoderCreate.restype=P; L.avifDecoderReadMemory.restype=ctypes.c_int; L.avifDecoderReadMemory.argtypes=[P,P,ctypes.POINTER(ctypes.c_uint8),ctypes.c_size_t]; L.avifDecoderDestroy.argtypes=[P]; L.avifRWDataFree.argtypes=[ctypes.POINTER(RW)]; w=64; h=64; im=L.avifImageCreate(w,h,8,3); assert im; assert L.avifImageAllocatePlanes(im,0xff)==0; enc=L.avifEncoderCreate(); assert enc; raw=RW(); r=L.avifEncoderWrite(enc,im,ctypes.byref(raw)); assert r==0,'encode failed %d'%r; dec=L.avifDecoderCreate(); assert dec; out=L.avifImageCreateEmpty(); assert out; r=L.avifDecoderReadMemory(dec,out,raw.data,raw.size); assert r==0,'decode failed %d'%r; info=ctypes.cast(out,ctypes.POINTER(IM)).contents; assert info.width==w and info.height==h,'decoded size %dx%d'%(info.width,info.height); L.avifRWDataFree(ctypes.byref(raw)); L.avifImageDestroy(out); L.avifDecoderDestroy(dec); L.avifEncoderDestroy(enc); L.avifImageDestroy(im); print('libavif encode/decode roundtrip ok %dx%d'%(info.width,info.height))"
+  timeout: 120
