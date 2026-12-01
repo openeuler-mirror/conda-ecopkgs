@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 nanopack 版本必须等于申报版本
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/nanopack-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: 'python3 -c "import glob,json,os,sys; p=os.environ[\"CONDA_PREFIX\"]; m=glob.glob(os.path.join(p,\"conda-meta\",\"nanopack-\"+os.environ[\"PKG_VERSION\"]+\"-*.json\")); f=json.load(open(m[0])).get(\"files\",[]); missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print(\"checked\",len(f),\"files; missing\",len(missing)); [print(\"missing\",x) for x in missing[:20]]; sys.exit(1 if missing else 0)"'
+  timeout: 120
+- name: functional-nanostat
+  description: 用 NanoStat 解析 5 条 fasta 读长并验证统计输出包含读条数与碱基总数
+  category: functional
+  cmd: 'd=$(mktemp -d) && printf ">r1\nAAAAAAAAAA\n>r2\nAAAAAAAAAAAAAAAAAAAA\n>r3\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n>r4\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n>r5\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n" > "$d/in.fa" && NanoStat --fasta "$d/in.fa" > "$d/out.txt" 2>/dev/null && grep -q "Number of reads:" "$d/out.txt" && grep -q "Number of reads:.*5\.0" "$d/out.txt" && grep -q "Total bases:" "$d/out.txt" && grep -q "Read length N50:" "$d/out.txt"; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 120
