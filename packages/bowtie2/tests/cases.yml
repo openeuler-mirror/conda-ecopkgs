@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bowtie2 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bowtie2-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bowtie2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: align-small-read
+  description: 使用 bowtie2-build 构建微型索引并用 bowtie2 完成一次端到端比对，断言产出带 NM:i:0 的比对结果
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>ref\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/ref.fa" && printf '>r1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/r.fa" && bowtie2-build "$d/ref.fa" "$d/idx" >/dev/null 2>&1 && bowtie2 -x "$d/idx" -f -U "$d/r.fa" --no-unal -S "$d/o.sam" >/dev/null 2>&1; rc=$?; ok=1; [ $rc -eq 0 ] && grep -q 'NM:i:0' "$d/o.sam" && ok=0; rm -rf "$d"; [ $ok -eq 0 ]
+  timeout: 120
