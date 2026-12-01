@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 perl 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/perl-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','perl-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: perl-eval-functional
+  description: 通过 perl 读取文件、按空白切分并断言正则替换与字段结果，验证解释器真实执行能力
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf 'alpha beta gamma\n' > "$d/in.txt" && out=$(perl -e 'open my $fh,"<",$ARGV[0] or die $!; my @w=split /\s+/, <$fh>; die "count" unless @w==3 && $w[1] eq "beta"; $w[2]=~s/gamma/delta/; print join("|",@w),"\n"' "$d/in.txt") && test "$out" = 'alpha|beta|delta' && echo perl-functional-ok
+  timeout: 120
