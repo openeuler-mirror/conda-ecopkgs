@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 siesta 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/siesta-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-output
+  description: siesta --version 输出的版本号必须包含申报版本号
+  category: functional
+  cmd: siesta --version 2>&1 | grep -qF "${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','siesta-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-fdf-parse
+  description: 用最小 FDF 输入启动 siesta，断言其完成初始化、读取并解析输入文件与版本横幅
+  category: functional
+  cmd: d=$(mktemp -d) && cd "$d" && printf 'SystemName  siesta-smoke\nSystemLabel smoke\nNumberOfAtoms 1\nNumberOfSpecies 1\n%%block ChemicalSpeciesLabel\n1 1 H\n%%endblock ChemicalSpeciesLabel\nLatticeConstant 5.0 Ang\n%%block LatticeVectors\n1.0 0.0 0.0\n0.0 1.0 0.0\n0.0 0.0 1.0\n%%endblock LatticeVectors\nAtomicCoordinatesFormat Ang\n%%block AtomicCoordinatesAndAtomicSpecies\n2.5 2.5 2.5 1\n%%endblock AtomicCoordinatesAndAtomicSpecies\n' > in.fdf && siesta < in.fdf > run.log 2>&1; grep -q 'Dump of input data file' run.log && grep -q 'SystemName' run.log && grep -q 'Version' run.log; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
