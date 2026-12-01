@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 rsem 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/rsem-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-output
+  description: rsem-calculate-expression --version 输出必须包含申报的 PKG_VERSION
+  category: smoke
+  cmd: rsem-calculate-expression --version 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: functional-data-matrix
+  description: 用两份合成的 genes.results 跑通 rsem-generate-data-matrix 并断言提取出的基因与 expected_count 值
+  category: functional
+  cmd: d=$(mktemp -d) && printf 'gene_id\ttranscript_id(s)\tlength\teffective_length\texpected_count\nG1\tT1\t100\t80\t10\nG2\tT2\t200\t180\t20\n' > "$d/a.genes.results" && printf 'gene_id\ttranscript_id(s)\tlength\teffective_length\texpected_count\nG1\tT1\t100\t80\t15\nG2\tT2\t200\t180\t25\n' > "$d/b.genes.results" && out=$(rsem-generate-data-matrix "$d/a.genes.results" "$d/b.genes.results") && echo "$out" | grep -qE '"G1"[[:space:]]+10[[:space:]]+15' && echo "$out" | grep -qE '"G2"[[:space:]]+20[[:space:]]+25'; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','rsem-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
