@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 openblas 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/openblas-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: functional-cblas-ddot
+  description: 通过 ctypes 加载 libopenblas 并调用 cblas_ddot 计算向量点积，断言结果等于 32.0
+  category: functional
+  cmd: python3 -c "import ctypes,os,sys; p=os.environ['CONDA_PREFIX']; lib=os.path.join(p,'lib','libopenblas.so'); blas=ctypes.CDLL(lib); n=ctypes.c_int(3); one=ctypes.c_int(1); x=(ctypes.c_double*3)(1.0,2.0,3.0); y=(ctypes.c_double*3)(4.0,5.0,6.0); blas.cblas_ddot.argtypes=[ctypes.c_int,ctypes.POINTER(ctypes.c_double),ctypes.c_int,ctypes.POINTER(ctypes.c_double),ctypes.c_int]; blas.cblas_ddot.restype=ctypes.c_double; r=blas.cblas_ddot(n,x,one,y,one); print('cblas_ddot',r); sys.exit(0 if abs(r-32.0)<1e-9 else 1)"
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','openblas-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
