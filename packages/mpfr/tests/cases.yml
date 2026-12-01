@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 调用 libmpfr 的 mpfr_get_version 接口，返回的版本必须等于申报版本
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; lib=ctypes.CDLL(sorted(glob.glob(os.path.join(p,'lib','libmpfr.so*')))[0]); lib.mpfr_get_version.restype=ctypes.c_char_p; v=lib.mpfr_get_version().decode(); print('mpfr version',v,'expected','${PKG_VERSION}'); sys.exit(0 if v=='${PKG_VERSION}' else 1)"
+  timeout: 60
+- name: sqrt-correct-rounding
+  description: 通过 libmpfr 计算 sqrt(2) 并断言结果约等于 1.4142135623730951
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; lib=ctypes.CDLL(sorted(glob.glob(os.path.join(p,'lib','libmpfr.so*')))[0]); lib.mpfr_init2.argtypes=[ctypes.c_void_p,ctypes.c_ulong]; lib.mpfr_set_d.argtypes=[ctypes.c_void_p,ctypes.c_double,ctypes.c_int]; lib.mpfr_sqrt.argtypes=[ctypes.c_void_p,ctypes.c_void_p,ctypes.c_int]; lib.mpfr_get_d.argtypes=[ctypes.c_void_p,ctypes.c_int]; lib.mpfr_get_d.restype=ctypes.c_double; lib.mpfr_clear.argtypes=[ctypes.c_void_p]; x=ctypes.create_string_buffer(512); y=ctypes.create_string_buffer(512); lib.mpfr_init2(x,128); lib.mpfr_init2(y,128); lib.mpfr_set_d(x,2.0,0); lib.mpfr_sqrt(y,x,0); d=lib.mpfr_get_d(y,0); lib.mpfr_clear(x); lib.mpfr_clear(y); print('sqrt(2)=',d); sys.exit(0 if abs(d-1.4142135623730951)<1e-12 else 1)"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','mpfr-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
