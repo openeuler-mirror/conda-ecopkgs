@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: fastp-version
+  description: fastp --version 输出必须包含申报的 PKG_VERSION
+  category: smoke
+  cmd: fastp --version 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: fastp-functional
+  description: 用最小单端 FASTQ 输入跑通 fastp 的质控/过滤/输出流程，断言输出文件非空且保留读名
+  category: functional
+  cmd: tmp=$(mktemp -d); printf '@r1\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n' > "$tmp/in.fq"; fastp -i "$tmp/in.fq" -o "$tmp/out.fq" -j /dev/null -h /dev/null >/dev/null 2>&1; test -s "$tmp/out.fq" && grep -q '^@r1' "$tmp/out.fq"; rc=$?; rm -rf "$tmp"; exit $rc
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','fastp-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
