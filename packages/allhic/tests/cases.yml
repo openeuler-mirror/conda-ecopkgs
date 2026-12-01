@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: Verify the installed allhic package version matches PKG_VERSION
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/allhic-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: Verify all files declared in conda metadata exist on disk
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','allhic-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-check
+  description: Verify the allhic CLI reports the installed version
+  category: smoke
+  cmd: 'allhic --version 2>&1 | grep -q "${PKG_VERSION}"'
+  timeout: 60
+- name: optimize-smoke
+  description: Run order-and-orientation optimization on a synthetic 3-contig Hi-C dataset and assert it completes successfully
+  category: functional
+  cmd: 'd=$(mktemp -d); printf "#Contig\tRECounts\tLength\ntig0000\t100\t100000\ntig0001\t90\t90000\ntig0002\t80\t80000\n" > "$d/test.ids"; printf "tig0000+ tig0001+\t5\t10000 20000 30000 40000 50000\ntig0000+ tig0001-\t4\t15000 25000 35000 45000\ntig0000- tig0001+\t4\t12000 22000 32000 42000\ntig0000- tig0001-\t5\t18000 28000 38000 48000 58000\ntig0001+ tig0002+\t5\t10000 20000 30000 40000 50000\ntig0001+ tig0002-\t4\t15000 25000 35000 45000\ntig0001- tig0002+\t4\t12000 22000 32000 42000\ntig0001- tig0002-\t5\t18000 28000 38000 48000 58000\ntig0000+ tig0002+\t3\t10000 20000 30000\ntig0000+ tig0002-\t3\t15000 25000 35000\ntig0000- tig0002+\t3\t12000 22000 32000\ntig0000- tig0002-\t3\t18000 28000 38000\n" > "$d/test.clm"; allhic optimize "$d/test.ids" "$d/test.clm" --skipGA 2>&1 | grep -q Success; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 120
