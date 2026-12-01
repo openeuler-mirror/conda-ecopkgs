@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 fcgi2 版本必须等于申报的 PKG_VERSION
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/fcgi2-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','fcgi2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: fcgi2-libfcgi-functional
+  description: 通过 ctypes 加载 libfcgi 完成库初始化并真实创建 Unix 域 FastCGI 监听 socket
+  category: functional
+  cmd: python3 -c "import ctypes,os,tempfile; p=os.environ['CONDA_PREFIX']; lib=os.path.join(p,'lib','libfcgi.so'); assert os.path.exists(lib),'libfcgi.so not found'; fc=ctypes.CDLL(lib); fc.FCGX_Init.restype=ctypes.c_int; assert fc.FCGX_Init()==0,'FCGX_Init failed'; d=tempfile.mkdtemp(); s=os.path.join(d,'sock'); fc.FCGX_OpenSocket.argtypes=[ctypes.c_char_p,ctypes.c_int]; fc.FCGX_OpenSocket.restype=ctypes.c_int; fd=fc.FCGX_OpenSocket(s.encode(),5); assert fd>=0,'FCGX_OpenSocket failed'; os.close(fd); os.unlink(s); os.rmdir(d); print('libfcgi functional OK')"
+  timeout: 120
