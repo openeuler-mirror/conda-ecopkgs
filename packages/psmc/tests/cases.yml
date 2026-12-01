@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 psmc 版本必须等于申报的 PKG_VERSION
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/psmc-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的 psmc 包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','psmc-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: infer-population-history
+  description: 用合成 psmcfa 序列跑通 psmc EM 迭代并断言输出 TR/RS 结果行
+  category: functional
+  cmd: d=$(mktemp -d); python3 -c "f=open('$d/in.psmcfa','w'); f.write('>chr1'+chr(10)+''.join('K' if i%97==0 else 'T' for i in range(1000))+chr(10)); f.close()"; psmc -N 3 -p '4+5*3+4' -o "$d/out.psmc" "$d/in.psmcfa"; grep -q '^TR' "$d/out.psmc" && grep -q '^RS' "$d/out.psmc" && grep -q '^MM' "$d/out.psmc"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
