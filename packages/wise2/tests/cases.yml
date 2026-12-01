@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 wise2 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/wise2-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','wise2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: dnal-align
+  description: 用 dnal 对两条同源 DNA 序列执行 Smith-Waterman 局部比对，断言输出包含正分 Score
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>s1\nACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/a.fa" && printf '>s2\nACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/b.fa" && dnal "$d/a.fa" "$d/b.fa" > "$d/out" 2>&1; rc=$?; ok=1; [ $rc -eq 0 ] && grep -q '^Score [1-9][0-9]*$' "$d/out" && ok=0; rm -rf "$d"; [ $ok -eq 0 ]
+  timeout: 120
