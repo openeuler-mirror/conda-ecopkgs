@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 onednn 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/onednn-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','onednn-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compile-and-run-reorder
+  description: 用 C API 编译并运行一个 2x3 张量的 ab->ba 重排，断言运行时版本等于申报版本且输出结果正确
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf '%s\n' '#include "oneapi/dnnl/dnnl.h"' '#include <stdio.h>' '#include <stdlib.h>' '#include <string.h>' '#define C(x) if((x)!=dnnl_success) return 1;' 'int main(void){' '  dnnl_version_t v; C(dnnl_version(&v))' '  char got[32]; snprintf(got,32,"%d.%d.%d",v.major,v.minor,v.patch); const char* e=getenv("PKG_VERSION"); if(!e) return 2; if(strcmp(got,e)) return 3;' '  dnnl_engine_t eng; C(dnnl_engine_create(&eng,dnnl_cpu,0))' '  dnnl_dims_t dims={2,3}; dnnl_memory_desc_t sm,dm;' '  C(dnnl_memory_desc_create_with_tag(&sm,2,dims,dnnl_f32,dnnl_ab))' '  C(dnnl_memory_desc_create_with_tag(&dm,2,dims,dnnl_f32,dnnl_ba))' '  dnnl_memory_t s,d; C(dnnl_memory_create(&s,&sm,eng,0)) C(dnnl_memory_create(&d,&dm,eng,0))' '  { float* p=dnnl_memory_map_data(s); for(int i=0;i<6;i++) p[i]=i; dnnl_memory_unmap_data(s,p); }' '  dnnl_primitive_desc_t pd=0; C(dnnl_reorder_primitive_desc_create(&pd,&sm,eng,&dm,eng,0))' '  dnnl_primitive_t pr=0; C(dnnl_primitive_create(&pr,pd)) dnnl_primitive_desc_destroy(pd);' '  dnnl_stream_t st; C(dnnl_stream_create(&st,eng,dnnl_stream_default_flags))' '  dnnl_exec_arg_t a[2]={{DNNL_ARG_FROM,s},{DNNL_ARG_TO,d}};' '  C(dnnl_primitive_execute(pr,st,2,a)) C(dnnl_stream_wait(st))' '  { const float ex[6]={0,3,1,4,2,5}; float* q=dnnl_memory_map_data(d); for(int i=0;i<6;i++) if(q[i]!=ex[i]) return 4; dnnl_memory_unmap_data(d,q); }' '  dnnl_primitive_destroy(pr); dnnl_stream_destroy(st); dnnl_memory_destroy(s); dnnl_memory_destroy(d); dnnl_engine_destroy(eng);' '  printf("oneDNN %d.%d.%d reorder ok\n",v.major,v.minor,v.patch); return 0;' '}' > "$d/t.c" && gcc -std=c99 -I"$CONDA_PREFIX/include" "$d/t.c" -L"$CONDA_PREFIX/lib" -Wl,-rpath,"$CONDA_PREFIX/lib" -ldnnl -o "$d/t" && "$d/t"
+  timeout: 120
