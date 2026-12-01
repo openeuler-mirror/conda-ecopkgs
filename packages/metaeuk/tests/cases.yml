@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-report
+  description: 已安装的 metaeuk conda 包版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; v='${PKG_VERSION}'; m=glob.glob(os.path.join(p,'conda-meta','metaeuk-'+v+'-*.json')); assert m, 'missing conda-meta for '+v; d=json.load(open(m[0])); assert d.get('version')==v, d.get('version'); print('metaeuk', d['version'])"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','metaeuk-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: createdb-roundtrip
+  description: 用 metaeuk 内嵌的 createdb/convert2fasta 完成序列数据库往返转换并校验序列内容
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap "rm -rf $d" EXIT && printf ">s1\nACGTACGTACGTACGTACGTACGT\n" > "$d/in.fa" && metaeuk createdb "$d/in.fa" "$d/db" --dbtype 2 && metaeuk convert2fasta "$d/db" "$d/out.fa" && grep -q "ACGTACGTACGTACGTACGTACGT" "$d/out.fa" && echo createdb-roundtrip-ok'
+  timeout: 120
+- name: easy-predict-functional
+  description: 用人工合成的同源基因与蛋白运行 easy-predict 并断言输出 fasta 与 gff 预测
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap "rm -rf $d" EXIT && printf ">ctg1\nATGTCTACTAATCCTAAACCTCAACGTAAAACTAAACGTAATACTAATCGTCGTCCTCAAGATGTTAAATTTCCTGGTGGTGGTCAAATTGTTGGTGGTGTTTATCTTCTTCCTCGTCGTGGTCCTCGTCTTGGTGTTCGTGCTGAACAATGGTTTGAAGGTCGTGGTACTACTTGGGAAGAATGGCGTTCTTCTTCTGATGATCTTCTTAAATAA\n" > "$d/contigs.fa" && printf ">prot1\nMSTNPKPQRKTKRNTNRRPQDVKFPGGGQIVGGVYLLPRRGPRLGVRAEQWFEGRGTTWEEWRSSSDDLLK\n" > "$d/prots.fa" && metaeuk easy-predict "$d/contigs.fa" "$d/prots.fa" "$d/pred" "$d/tmp" && test -s "$d/pred.fas" && grep -q ">" "$d/pred.fas" && test -s "$d/pred.gff" && echo easy-predict-ok'
+  timeout: 300
