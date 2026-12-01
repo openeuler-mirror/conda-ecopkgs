@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 mpb 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/mpb-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','mpb-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: library-functional-call
+  description: 加载 libmpb 共享库并调用 maxwell_rotation_matrix 计算旋转矩阵，断言输出正确
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(p,'lib','libmpb.so'))[0]; lib=ctypes.CDLL(so); f=lib.maxwell_rotation_matrix; f.restype=None; f.argtypes=[ctypes.POINTER(ctypes.c_double),ctypes.c_double,ctypes.c_double,ctypes.c_double]; R=(ctypes.c_double*9)(); f(R,0.0,0.0,1.0); a,b,c=R[0],R[3],R[6]; assert abs(a)<1e-12 and abs(b)<1e-12 and abs(c-1.0)<1e-12,(a,b,c); print('maxwell_rotation_matrix ok:',a,b,c)"
+  timeout: 120
