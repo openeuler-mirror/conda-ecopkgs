@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 samtools 版本必须等于申报版本
+  category: smoke
+  cmd: 'samtools --version 2>&1 | grep -q "samtools ${PKG_VERSION}"'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','samtools-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-view-bam-flagstat
+  description: 用 samtools 将最小 SAM 转为 BAM 并用 flagstat 统计读段验证真实功能
+  category: functional
+  cmd: 't=$(mktemp -d); printf "@HD\tVN:1.0\tSO:unsorted\n@SQ\tSN:chr1\tLN:1000\nread1\t0\tchr1\t1\t60\t10M\t*\t0\t0\tAAAAAAAAAA\tIIIIIIIIII\n" > "$t/in.sam"; samtools view -b -o "$t/out.bam" "$t/in.sam" && samtools flagstat "$t/out.bam" | grep -q "1 + 0 in total"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
