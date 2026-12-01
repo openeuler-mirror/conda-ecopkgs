@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 lapack 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/lapack-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','lapack-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: blas-dgemm
+  description: 通过 ctypes 调用 libblas 的 dgemm_ 计算 2x2 矩阵乘法并断言结果正确
+  category: functional
+  cmd: python3 -c "import ctypes,os,glob; P=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(P,'lib','libblas.so*')); assert so,'libblas.so not found'; L=ctypes.CDLL(so[0]); d=ctypes.c_double; i=ctypes.c_int; ta=ctypes.c_char(b'N'); tb=ctypes.c_char(b'N'); m=i(2); n=i(2); k=i(2); alpha=d(1.0); A=(d*4)(1.0,3.0,2.0,4.0); lda=i(2); B=(d*4)(5.0,7.0,6.0,8.0); ldb=i(2); beta=d(0.0); C=(d*4)(); ldc=i(2); L.dgemm_(ctypes.byref(ta),ctypes.byref(tb),ctypes.byref(m),ctypes.byref(n),ctypes.byref(k),ctypes.byref(alpha),A,ctypes.byref(lda),B,ctypes.byref(ldb),ctypes.byref(beta),C,ctypes.byref(ldc)); exp=[19.0,43.0,22.0,50.0]; got=list(C); assert all(abs(a-b)<1e-12 for a,b in zip(got,exp)),'dgemm mismatch got=%r'%got; print('dgemm ok C=',got)"
+  timeout: 120
+- name: lapack-dgesv
+  description: 通过 ctypes 调用 liblapack 的 dgesv_ 求解 2x2 线性方程组并断言解正确
+  category: functional
+  cmd: python3 -c "import ctypes,os,glob; P=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(P,'lib','liblapack.so*')); assert so,'liblapack.so not found'; L=ctypes.CDLL(so[0]); d=ctypes.c_double; i=ctypes.c_int; n=i(2); nrhs=i(1); A=(d*4)(3.0,1.0,1.0,2.0); lda=i(2); ipiv=(i*2)(); b=(d*2)(5.0,5.0); ldb=i(2); info=i(0); L.dgesv_(ctypes.byref(n),ctypes.byref(nrhs),A,ctypes.byref(lda),ipiv,b,ctypes.byref(ldb),ctypes.byref(info)); assert info.value==0,'dgesv failed info=%d'%info.value; assert abs(b[0]-1.0)<1e-12 and abs(b[1]-2.0)<1e-12,'dgesv wrong result %r'%list(b); print('dgesv ok x=',list(b))"
+  timeout: 120
