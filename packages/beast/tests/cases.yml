@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: beast-version
+  description: beast -version 输出必须包含申报的 PKG_VERSION
+  category: smoke
+  cmd: beast -version 2>&1 | grep -q "BEAST v${PKG_VERSION}"
+  timeout: 60
+- name: beast-functional
+  description: 用一份最小核苷酸比对真实跑一次 BEAST 报告并断言站点统计输出正确
+  category: functional
+  cmd: d=$(mktemp -d); printf '%s' '<beast><taxa id="taxa"><taxon id="A"/><taxon id="B"/><taxon id="C"/></taxa><alignment id="alignment" dataType="nucleotide"><sequence><taxon idref="A"/>AACAAA</sequence><sequence><taxon idref="B"/>AACCAG</sequence><sequence><taxon idref="C"/>AACTCC</sequence></alignment><report><alignment idref="alignment"/></report></beast>' > "$d/a.xml"; (cd "$d" && beast a.xml > out.txt 2>&1); rc=$?; grep -q "Site count = 6" "$d/out.txt"; ok=$?; rm -rf "$d"; test $rc -eq 0 -a $ok -eq 0
+  timeout: 120
+- name: beast-package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','beast-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
