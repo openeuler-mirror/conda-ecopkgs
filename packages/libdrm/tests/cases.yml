@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libdrm 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libdrm-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libdrm-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: lib-version-api
+  description: 通过 C API 读取的 libdrm 库接口版本必须为 1.3.0
+  category: smoke
+  cmd: python3 -c "import ctypes,os; V=type('V',(ctypes.Structure,),{'_fields_':[('major',ctypes.c_int),('minor',ctypes.c_int),('patch',ctypes.c_int)]}); L=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libdrm.so.2')); L.drmGetLibVersion.restype=ctypes.POINTER(V); L.drmGetLibVersion.argtypes=[ctypes.c_int]; p=L.drmGetLibVersion(0); assert p,'drmGetLibVersion returned NULL'; v=p.contents; assert (v.major,v.minor,v.patch)==(1,3,0),'unexpected interface version %d.%d.%d'%(v.major,v.minor,v.patch); print('libdrm interface version %d.%d.%d'%(v.major,v.minor,v.patch))"
+  timeout: 60
+- name: api-hash-roundtrip
+  description: 通过 C API 完成哈希表的插入、查找与销毁往返校验
+  category: functional
+  cmd: python3 -c "import ctypes,os; L=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libdrm.so.2')); L.drmHashCreate.restype=ctypes.c_void_p; L.drmHashInsert.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_void_p]; L.drmHashInsert.restype=ctypes.c_int; L.drmHashLookup.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.POINTER(ctypes.c_void_p)]; L.drmHashLookup.restype=ctypes.c_int; L.drmHashDestroy.argtypes=[ctypes.c_void_p]; L.drmHashDestroy.restype=ctypes.c_int; t=L.drmHashCreate(); assert t,'drmHashCreate returned NULL'; k=ctypes.c_ulong(0xdeadbeef); v=ctypes.c_void_p(0x12345678); assert L.drmHashInsert(t,k,v)==0,'drmHashInsert failed'; out=ctypes.c_void_p(0); assert L.drmHashLookup(t,k,ctypes.byref(out))==0,'drmHashLookup failed'; assert out.value==0x12345678,'wrong value 0x%x'%out.value; assert L.drmHashDestroy(t)==0,'drmHashDestroy failed'; print('libdrm hash roundtrip ok')"
+  timeout: 120
+- name: pkgconfig-version
+  description: 安装的 libdrm.pc 元数据版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import os; p=os.path.join(os.environ['CONDA_PREFIX'],'lib','pkgconfig','libdrm.pc'); v=[l.split()[1] for l in open(p) if l.startswith('Version:')][0]; assert v==os.environ['PKG_VERSION'],'libdrm.pc %s != %s'%(v,os.environ['PKG_VERSION']); print('libdrm pkgconfig version',v)"
+  timeout: 60
