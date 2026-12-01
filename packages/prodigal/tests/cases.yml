@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: version
+  description: prodigal -v 输出版本字符串必须包含 PKG_VERSION
+  category: smoke
+  cmd: prodigal -v 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: gene-prediction
+  description: 以 meta 模式对 FASTA 输入实际执行基因预测，并断言产出 GFF 头与 Metagenomic 运行信息
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>test_contig\nATGAAAGGTGGCATCATTGGCGCCTGTGGTGCTATCGGCACCCTGTTTGGCGCCTTCTGCAACACTGAAACCTACGAACTGCTGTACAAACTGCTGGACGGCATCCTGAAATAA\n' > "$d/in.fna" && prodigal -i "$d/in.fna" -o "$d/out.gff" -f gff -p meta -q && grep -q '^##gff-version' "$d/out.gff" && grep -q 'run_type=Metagenomic' "$d/out.gff"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','prodigal-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
