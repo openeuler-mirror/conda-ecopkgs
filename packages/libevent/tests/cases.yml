@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libevent 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libevent-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libevent-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: lib-version-api
+  description: 通过 C API event_get_version 读取的版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import glob,ctypes,os; L=ctypes.CDLL(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libevent_core*.so*'))[0]); L.event_get_version.restype=ctypes.c_char_p; v=L.event_get_version().decode(); assert v.split('-')[0]==os.environ['PKG_VERSION'],'libevent %s != %s'%(v,os.environ['PKG_VERSION']); print('libevent version',v)"
+  timeout: 60
+- name: event-loop-roundtrip
+  description: 创建 event_base 并跑通一次定时事件分发往返，校验回调被触发
+  category: functional
+  cmd: python3 -c "import glob,ctypes,os; L=ctypes.CDLL(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libevent_core*.so*'))[0]); TV=type('TV',(ctypes.Structure,),{'_fields_':[('sec',ctypes.c_long),('usec',ctypes.c_long)]}); CB=ctypes.CFUNCTYPE(None,ctypes.c_int,ctypes.c_short,ctypes.c_void_p); flag=[False]; cb=CB(lambda f,e,a:flag.__setitem__(0,True)); L.event_base_new.restype=ctypes.c_void_p; L.event_base_free.argtypes=[ctypes.c_void_p]; L.event_new.restype=ctypes.c_void_p; L.event_new.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_short,CB,ctypes.c_void_p]; L.event_add.restype=ctypes.c_int; L.event_add.argtypes=[ctypes.c_void_p,ctypes.POINTER(TV)]; L.event_base_dispatch.restype=ctypes.c_int; L.event_base_dispatch.argtypes=[ctypes.c_void_p]; L.event_free.argtypes=[ctypes.c_void_p]; base=L.event_base_new(); assert base,'event_base_new returned NULL'; ev=L.event_new(base,-1,0x01,cb,None); assert ev,'event_new returned NULL'; assert L.event_add(ev,ctypes.byref(TV(1,0)))==0,'event_add failed'; assert L.event_base_dispatch(base) in (0,1),'event_base_dispatch failed'; L.event_free(ev); L.event_base_free(base); assert flag[0],'callback not fired'; print('libevent event-loop roundtrip ok')"
+  timeout: 120
