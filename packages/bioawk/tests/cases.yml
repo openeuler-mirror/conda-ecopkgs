@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bioawk 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/bioawk-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioawk-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-fasta-parse
+  description: 用 bioawk 解析 FASTA 并断言序列名与序列长度
+  category: functional
+  cmd: 'f=$(mktemp); printf ">seq1 comment\nACGTACGTACGT\n>seq2\nNNNN\n" > "$f"; bioawk -c fastx ''{print $name, length($seq)}'' "$f" | grep -q "^seq1 12$" && bioawk -c fastx ''{print $name, length($seq)}'' "$f" | grep -q "^seq2 4$"; rc=$?; rm -f "$f"; exit $rc'
+  timeout: 120
+- name: functional-fastq-parse
+  description: 用 bioawk 解析 FASTQ 并断言 read 名、序列与质量长度
+  category: functional
+  cmd: 'f=$(mktemp); printf "@read1\nACGT\n+\nIIII\n" > "$f"; bioawk -c fastx ''{print $name, length($seq), length($qual)}'' "$f" | grep -q "^read1 4 4$"; rc=$?; rm -f "$f"; exit $rc'
+  timeout: 120
