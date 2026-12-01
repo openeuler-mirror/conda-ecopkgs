@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: mb -v 报告的版本号必须等于申报版本 PKG_VERSION
+  category: functional
+  cmd: mb -v 2>&1 | grep -q "Version:.*${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','mrbayes-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-mcmc
+  description: 用一份最小 DNA 数据真实跑一次 MCMC 抽样并断言分析完成
+  category: functional
+  cmd: d=$(mktemp -d); printf '%s\n' '#NEXUS' 'begin data;' '  dimensions ntax=2 nchar=10;' '  format datatype=dna;' '  matrix' '    t1 AAAAAAAAAA' '    t2 AAAAAAAAAT' '  ;' 'end;' 'begin mrbayes;' '  set autoclose=yes nowarnings=yes;' '  set usebeagle=no;' '  lset nst=1;' '  mcmc ngen=500 samplefreq=500 nchains=1 nruns=1;' 'end;' > "$d/run.nex"; (cd "$d" && mb run.nex > run.log 2>&1); rc=$?; grep -q "Analysis completed" "$d/run.log"; good=$?; rm -rf "$d"; test $rc -eq 0 -a $good -eq 0
+  timeout: 120
