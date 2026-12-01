@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 junit5 元数据版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/junit5-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','junit5-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: jupiter-run-test
+  description: 使用独立 jar 编译并执行一个 Jupiter 测试，断言引擎真实跑通且测试成功
+  category: functional
+  cmd: T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; JAR="$CONDA_PREFIX/libexec/junit5/junit-platform-console-standalone.jar"; printf '%s\n' 'import org.junit.jupiter.api.Test;' 'import static org.junit.jupiter.api.Assertions.assertEquals;' 'public class SmokeTest {' '  @Test void additionWorks() { assertEquals(4, 2 + 2, "2+2 must equal 4"); }' '}' > "$T/SmokeTest.java" && javac -cp "$JAR" -d "$T" "$T/SmokeTest.java" && java -jar "$JAR" execute --disable-banner --fail-if-no-tests --class-path "$T" --select-class SmokeTest > "$T/out.txt" 2>&1; rc=$?; grep -q "tests successful" "$T/out.txt" && [ "$rc" -eq 0 ] && echo ok
+  timeout: 300
