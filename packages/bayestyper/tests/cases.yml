@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 bayestyper 版本必须与申报版本一致
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/bayestyper-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bayestyper-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: bayestyper-banner
+  description: 两个可执行程序均可运行且启动横幅包含工具名与申报版本号
+  category: smoke
+  cmd: 'bayesTyper | grep -F "BayesTyper" && bayesTyper | grep -F "${PKG_VERSION}" && bayesTyperTools | grep -F "BayesTyperTools"'
+  timeout: 60
+- name: combine-callsets
+  description: 用两个极简 VCF 执行 bayesTyperTools combine 并断言输出包含各自的 ACO 来源标注
+  category: functional
+  cmd: 't=$(mktemp -d) && printf "##fileformat=VCFv4.2\n##contig=<ID=chr1,length=1000>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchr1\t100\t.\tA\tG\t.\t.\t.\n" > "$t/a.vcf" && printf "##fileformat=VCFv4.2\n##contig=<ID=chr1,length=1000>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\nchr1\t200\t.\tC\tT\t.\t.\t.\n" > "$t/b.vcf" && bayesTyperTools combine -v "caller1:$t/a.vcf,caller2:$t/b.vcf" -o "$t/out" && grep -q "ACO=caller1" "$t/out.vcf" && grep -q "ACO=caller2" "$t/out.vcf"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
