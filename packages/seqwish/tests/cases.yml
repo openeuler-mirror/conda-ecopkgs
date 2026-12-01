@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 seqwish 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/seqwish-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-output
+  description: seqwish --version 输出的版本必须包含申报版本号
+  category: functional
+  cmd: seqwish --version | grep -qF "${PKG_VERSION}"
+  timeout: 60
+- name: functional-gfa-induction
+  description: 用三条序列的 PAF 比对诱导变异图并断言 GFA 头、片段和路径记录
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>seq1\nACGTACGTACGT\n>seq2\nACGTACGTACGT\n>seq3\nACGTACGTTTTT\n' > "$d/in.fa" && printf 'seq1\t12\t0\t12\t+\tseq2\t12\t0\t12\t12\t12\t60\tcg:Z:12M\nseq1\t12\t0\t8\t+\tseq3\t12\t0\t8\t8\t8\t60\tcg:Z:8M\n' > "$d/in.paf" && seqwish -s "$d/in.fa" -p "$d/in.paf" -g "$d/out.gfa" -b "$d" -M && grep -q '^H' "$d/out.gfa" && grep -q '^S' "$d/out.gfa" && grep -q '^P' "$d/out.gfa"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
