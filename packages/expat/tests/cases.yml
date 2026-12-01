@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: expat-version
+  description: 已安装的 expat 版本号必须等于申报版本
+  category: smoke
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/expat-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: xmlwf-functional
+  description: 用 xmlwf 校验格式良好的 XML 返回 0，格式错误的 XML 返回非 0，断言解析功能可用
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap "rm -rf $d" EXIT && printf "<root><item>ok</item></root>" > "$d/ok.xml" && printf "<root><item></root>" > "$d/bad.xml" && xmlwf "$d/ok.xml" && ! xmlwf "$d/bad.xml" && echo xmlwf-ok'
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','expat-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
