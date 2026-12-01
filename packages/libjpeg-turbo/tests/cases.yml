@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libjpeg-turbo 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libjpeg-turbo-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libjpeg-turbo-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: jpeg-roundtrip
+  description: 用 cjpeg 压缩 PPM 再用 djpeg 解回 PPM，校验往返后的 JPEG 与 PPM 均有效
+  category: functional
+  cmd: python3 -c "import subprocess,tempfile,os,shutil; d=tempfile.mkdtemp(); b=os.path.join(os.environ['CONDA_PREFIX'],'bin'); w=h=16; px=bytes(range(256))*((w*h*3)//256+1); open(os.path.join(d,'in.ppm'),'wb').write(b'P6\n16 16\n255\n'+px[:w*h*3]); cj=os.path.join(b,'cjpeg'); dj=os.path.join(b,'djpeg'); subprocess.run([cj,'-quality','90','-outfile',os.path.join(d,'o.jpg'),os.path.join(d,'in.ppm')],check=True); jpg=open(os.path.join(d,'o.jpg'),'rb').read(); assert jpg[:2]==b'\xff\xd8','bad jpeg magic'; subprocess.run([dj,'-outfile',os.path.join(d,'o.ppm'),os.path.join(d,'o.jpg')],check=True); out=open(os.path.join(d,'o.ppm'),'rb').read(); assert out.startswith(b'P6\n16 16\n255\n'),out[:20]; shutil.rmtree(d); print('cjpeg/djpeg roundtrip ok')"
+  timeout: 120
