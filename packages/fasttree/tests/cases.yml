@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: fasttree-version
+  description: FastTree -help 输出必须包含申报的 PKG_VERSION
+  category: smoke
+  cmd: FastTree -help 2>&1 | grep -q "FastTree ${PKG_VERSION}"
+  timeout: 60
+- name: fasttree-functional
+  description: 用最小核苷酸多重比对真实跑通 FastTree 建树，断言输出的 Newick 树非空且包含括号与分号
+  category: functional
+  cmd: tmp=$(mktemp -d); printf '>s1\nACGTACGTACGT\n>s2\nACGTACGTACGA\n>s3\nACGTACGAACGT\n>s4\nACGTACGATCGT\n' > "$tmp/aln.fa"; FastTree -nt -quiet -nosupport "$tmp/aln.fa" > "$tmp/tree.nwk" 2>/dev/null; rc=$?; test $rc -eq 0 && test -s "$tmp/tree.nwk" && grep -q '(' "$tmp/tree.nwk" && grep -q ';' "$tmp/tree.nwk"; rc2=$?; rm -rf "$tmp"; exit $rc2
+  timeout: 120
+- name: fasttree-package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','fasttree-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
