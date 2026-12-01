@@ -1,0 +1,12 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 samblaster 版本必须等于申报版本
+  category: smoke
+  cmd: 'samblaster --version 2>&1 | grep -q "Version ${PKG_VERSION}"'
+  timeout: 60
+- name: functional-mark-duplicates
+  description: 用 samblaster 对最小成对 SAM 标记重复读段 0x400 标志验证真实功能
+  category: functional
+  cmd: 't=$(mktemp -d); printf "@HD\tVN:1.0\tSO:unsorted\n@SQ\tSN:chr1\tLN:1000\npair1\t99\tchr1\t100\t60\t10M\t=\t200\t110\tAAAAAAAAAA\tIIIIIIIIII\npair1\t147\tchr1\t200\t60\t10M\t=\t100\t-110\tTTTTTTTTTT\tIIIIIIIIII\npair2\t99\tchr1\t100\t60\t10M\t=\t200\t110\tAAAAAAAAAA\tIIIIIIIIII\npair2\t147\tchr1\t200\t60\t10M\t=\t100\t-110\tTTTTTTTTTT\tIIIIIIIIII\n" > "$t/in.sam"; samblaster -i "$t/in.sam" -o "$t/out.sam" 2>/dev/null && awk "\$1==\"pair2\" && int(\$2/1024)%2==1 {n++} END {exit !(n>=1)}" "$t/out.sam"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
