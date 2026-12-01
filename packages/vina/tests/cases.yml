@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 vina 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/vina-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','vina-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: vina-version-output
+  description: vina --version 能正常输出 AutoDock Vina 程序标识
+  category: smoke
+  cmd: 'vina --version 2>&1 | grep -q "AutoDock Vina"'
+  timeout: 60
+- name: vina-split-functional
+  description: 使用 vina_split 拆分多模型 PDBQT 并断言生成两个独立的配体文件
+  category: functional
+  cmd: d=$(mktemp -d); printf 'MODEL\nHETATM    1\nENDMDL\nMODEL\nHETATM    2\nENDMDL\n' > "$d/multi.pdbqt"; vina_split --input "$d/multi.pdbqt" --ligand "$d/out_ligand_" >/dev/null 2>&1; test -f "$d/out_ligand_1.pdbqt" && test -f "$d/out_ligand_2.pdbqt" && grep -q 'HETATM' "$d/out_ligand_1.pdbqt"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 60
+- name: vina-score-only
+  description: 用最小受体/配体 PDBQT 完成一次 --score_only 打分并断言输出结合能
+  category: functional
+  cmd: d=$(mktemp -d); printf 'HETATM%5d %-4s %3s %1s%4d    %8.3f%8.3f%8.3f%6.2f%6.2f  %8s %-2s\n' 1 C1 LIG A 1 0.000 0.000 0.000 1.00 0.00 '' C > "$d/rec.pdbqt"; { printf 'ROOT\n'; printf 'HETATM%5d %-4s %3s %1s%4d    %8.3f%8.3f%8.3f%6.2f%6.2f  %8s %-2s\n' 1 C1 LIG A 1 1.000 0.000 0.000 1.00 0.00 '' C; printf 'ENDROOT\nTORSDOF 0\n'; } > "$d/lig.pdbqt"; vina --receptor "$d/rec.pdbqt" --ligand "$d/lig.pdbqt" --score_only --autobox 2>&1 | grep -q "Estimated Free Energy of Binding"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
