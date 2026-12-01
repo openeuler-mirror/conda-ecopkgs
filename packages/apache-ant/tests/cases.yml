@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 apache-ant 版本必须与申报版本一致
+  category: functional
+  cmd: 'test -f "$CONDA_PREFIX/conda-meta/apache-ant-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','apache-ant-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: ant-version
+  description: ant -version 输出必须包含申报版本号
+  category: smoke
+  cmd: 'ant -version | grep -F "${PKG_VERSION}"'
+  timeout: 120
+- name: functional-build
+  description: 使用 ant 执行最小构建并断言 BUILD SUCCESSFUL
+  category: functional
+  cmd: 'd=$(mktemp -d); printf "<project name=\"t\" default=\"build\"><target name=\"build\"><echo message=\"ant-ok\"/></target></project>" > "$d/build.xml"; ant -f "$d/build.xml" build | grep -F "BUILD SUCCESSFUL"; r=$?; rm -rf "$d"; exit $r'
+  timeout: 180
