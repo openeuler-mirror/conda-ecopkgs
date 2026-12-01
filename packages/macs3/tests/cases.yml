@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 macs3 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/macs3-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','macs3-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cli-version
+  description: macs3 命令行报告的版本必须包含申报版本
+  category: smoke
+  cmd: macs3 --version 2>&1 | grep -F "${PKG_VERSION}"
+  timeout: 60
+- name: callpeak-chip-seq
+  description: 用合成 BED 数据跑通 macs3 callpeak 并断言能检出至少一个峰
+  category: functional
+  cmd: tmp=$(mktemp -d) && python3 -c "import random;random.seed(1);print(''.join('chr1\t%d\t%d\tr%d\t1\t+\n'%(20000+random.randint(0,50),20050+random.randint(0,50),i) for i in range(3000)))" > "$tmp/t.bed" && macs3 callpeak -t "$tmp/t.bed" -f BED -g 1000000 --nomodel --extsize 100 -n out --outdir "$tmp" && python3 -c "import glob;d='$tmp';fs=glob.glob(d+'/*_peaks.narrowPeak');assert fs,'no narrowPeak output';lines=[l for l in open(fs[0]) if l.startswith('chr')];assert lines,'no peaks detected';print('peaks',len(lines))" && rm -rf "$tmp"
+  timeout: 300
