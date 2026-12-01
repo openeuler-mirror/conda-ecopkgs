@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 pysam 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/pysam-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','pysam-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-bam-roundtrip
+  description: 导入 pysam 写入最小 BAM 并读回校验读段，验证 htslib 读写与版本一致
+  category: functional
+  cmd: python3 -c "import pysam,os,tempfile,sys; v=str(pysam.__version__); assert v=='${PKG_VERSION}',(v,'${PKG_VERSION}'); fd,tmp=tempfile.mkstemp(suffix='.bam'); os.close(fd); out=pysam.AlignmentFile(tmp,'wb',header={'HD':{'VN':'1.6'},'SQ':[{'SN':'chr1','LN':1000}]}); a=pysam.AlignedSegment(); a.query_name='read1'; a.query_sequence='ACGT'; a.flag=0; a.reference_id=0; a.reference_start=0; a.mapping_quality=60; a.cigar=[(0,4)]; a.query_qualities=[40,40,40,40]; out.write(a); out.close(); inp=pysam.AlignmentFile(tmp,'rb'); reads=list(inp); inp.close(); os.unlink(tmp); assert len(reads)==1; assert reads[0].query_name=='read1'; assert reads[0].query_sequence=='ACGT'; assert reads[0].cigarstring=='4M'; print('pysam',v,'bam roundtrip ok')"
+  timeout: 120
