@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 svseq2 版本必须与申报版本一致
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/svseq2-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','svseq2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: svseq2-help
+  description: SVseq2_2 的帮助信息必须能正常输出并包含程序名
+  category: smoke
+  cmd: SVseq2_2 --help 2>&1 | grep -qi svseq2
+  timeout: 60
+- name: svseq2-call-deletions
+  description: 用合成的参考基因组与最小 BAM 运行 SVseq2_2 缺失检测并断言生成结果文件
+  category: functional
+  cmd: 'd=$(mktemp -d) && printf ">chr1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n" > "$d/ref.fa" && printf "%s" "H4sIBAAAAAAA/wYAQkMCAEAAc3L0ZRRiYGBwCA7kDPazSs4oMuT08bOyMOBiBIqyAjFIiCEAyAAApg2y/CsAAAAfiwgEAAAAAAD/BgBCQwIAOQBLZkAAZhsGBkYgrQHE/6EAJF5kyNDAxMAg5IEJ5YgEAFxv7utnAAAAH4sIBAAAAAAA/wYAQkMCADwAS2aAAFYgZrZhYGAE0hpA/B8KQHJFRgwNTAwMQh6YUI5IAAAgmU8VZwAAAB+LCAQAAAAAAP8GAEJDAgAbAAMAAAAAAAAAAAA=" | base64 -d > "$d/in.bam" && printf "%s\n" "$d/in.bam" > "$d/b.list" && SVseq2_2 -r "$d/ref.fa" -b "$d/b.list" -c chr1 --o "$d/out.txt" && test -f "$d/out.txt"; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 180
