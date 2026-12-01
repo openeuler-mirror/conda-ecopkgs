@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-report
+  description: plumed 报告的版本号必须等于申报版本
+  category: smoke
+  cmd: plumed info --version | grep -q "${PKG_VERSION}"
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','plumed-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: driver-distance
+  description: 使用 plumed driver 读取轨迹并计算两原子距离，断言结果约为 0.5 nm
+  category: functional
+  cmd: "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; printf '2\\n3.0 3.0 3.0\\nO 0.0 0.0 0.0\\nH 0.5 0.0 0.0\\n' > \"$d/traj.xyz\"; printf 'dd: DISTANCE ATOMS=1,2\\nPRINT ARG=dd FILE=colvar STRIDE=1\\n' > \"$d/plumed.dat\"; (cd \"$d\" && plumed driver --ixyz traj.xyz --plumed plumed.dat --timestep 1.0 >/dev/null); python3 -c \"import sys; rows=[l.split() for l in open('$d/colvar') if l.strip() and not l.startswith('#')]; v=float(rows[0][1]); assert abs(v-0.5)<1e-4, v; print('distance', v)\""
+  timeout: 180
