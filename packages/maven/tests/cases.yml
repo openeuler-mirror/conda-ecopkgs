@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: mvn 报告的 Maven 版本必须等于申报版本
+  category: smoke
+  cmd: 'mvn --version 2>&1 | grep -q "Apache Maven ${PKG_VERSION}"'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','maven-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-offline-validate
+  description: 用最小 POM 离线跑通 validate 生命周期并断言 BUILD SUCCESS
+  category: functional
+  cmd: 'd=$(mktemp -d); printf "%s" "<project><modelVersion>4.0.0</modelVersion><groupId>com.example</groupId><artifactId>smoke</artifactId><version>1.0</version><packaging>pom</packaging></project>" > "$d/pom.xml"; mvn -o -f "$d/pom.xml" validate 2>&1 | grep -F "BUILD SUCCESS"; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 180
