@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: emu-version
+  description: 已安装的 emu 版本号必须等于申报版本
+  category: smoke
+  cmd: emu --version 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: emu-build-database
+  description: 用最小 fasta/seq2tax/taxonomy 输入执行 build-database 并断言生成 species_taxid.fasta 与 taxonomy.tsv 且含对应 taxid
+  category: functional
+  cmd: d=$(mktemp -d) && trap "rm -rf \"$d\"" EXIT && printf ">seq1\nACGTACGTACGTACGTACGT\n" > "$d/db.fasta" && printf "seq1\t1234\n" > "$d/seq2tax.map" && printf "tax_id\tspecies\n1234\tExample species\n" > "$d/taxonomy.tsv" && emu build-database testdb --sequences "$d/db.fasta" --seq2tax "$d/seq2tax.map" --taxonomy-list "$d/taxonomy.tsv" --db_output_dir "$d" && test -s "$d/testdb/species_taxid.fasta" && test -s "$d/testdb/taxonomy.tsv" && grep -q "1234" "$d/testdb/taxonomy.tsv" && echo emu-build-database ok
+  timeout: 120
+- name: emu-collapse-taxonomy
+  description: 对一个最小 emu 相对丰度输出执行 collapse-taxonomy 并断言按属级折叠后的结果文件生成且包含预期分类
+  category: functional
+  cmd: d=$(mktemp -d) && trap "rm -rf \"$d\"" EXIT && printf "tax_id\tabundance\tspecies\tgenus\n1234\t1.0\tExample species\tExample\n" > "$d/sample_rel-abundance.tsv" && emu collapse-taxonomy "$d/sample_rel-abundance.tsv" genus && test -s "$d/sample_rel-abundance-genus.tsv" && grep -q "Example" "$d/sample_rel-abundance-genus.tsv" && echo emu-collapse-taxonomy ok
+  timeout: 120
