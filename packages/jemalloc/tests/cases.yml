@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 jemalloc 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/jemalloc-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','jemalloc-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: library-version
+  description: 通过 ctypes 加载 libjemalloc 并调用 mallctl 查询版本，断言版本前缀等于申报版本
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; lib=sorted(glob.glob(os.path.join(p,'lib','libjemalloc.so*'))+glob.glob(os.path.join(p,'lib64','libjemalloc.so*'))); assert lib,'libjemalloc not found'; l=ctypes.CDLL(lib[-1]); l.mallctl.restype=ctypes.c_int; l.mallctl.argtypes=[ctypes.c_char_p,ctypes.c_void_p,ctypes.POINTER(ctypes.c_size_t),ctypes.c_void_p,ctypes.c_size_t]; v=ctypes.c_char_p(); n=ctypes.c_size_t(ctypes.sizeof(ctypes.c_char_p)); r=l.mallctl(b'version',ctypes.cast(ctypes.pointer(v),ctypes.c_void_p),ctypes.byref(n),None,0); assert r==0,r; ver=v.value.decode(); assert ver.startswith('${PKG_VERSION}'),ver; print('ok')"
+  timeout: 60
+- name: allocation-test
+  description: 调用 jemalloc 导出的 malloc/free 分配写入并读回内存，验证分配器真实可用
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; lib=sorted(glob.glob(os.path.join(p,'lib','libjemalloc.so*'))+glob.glob(os.path.join(p,'lib64','libjemalloc.so*'))); assert lib,'libjemalloc not found'; l=ctypes.CDLL(lib[-1]); l.malloc.restype=ctypes.c_void_p; l.malloc.argtypes=[ctypes.c_size_t]; l.free.argtypes=[ctypes.c_void_p]; ptr=l.malloc(4096); assert ptr,'malloc returned NULL'; ctypes.memset(ptr,0xab,4096); assert ctypes.cast(ptr,ctypes.POINTER(ctypes.c_ubyte)).contents.value==0xab; l.free(ptr); print('ok')"
+  timeout: 60
