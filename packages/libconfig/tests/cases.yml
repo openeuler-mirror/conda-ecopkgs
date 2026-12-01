@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libconfig 元数据版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libconfig-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libconfig-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-c-api
+  description: 通过 ctypes 加载 libconfig.so 解析配置并断言 int/float/bool 查询结果正确
+  category: functional
+  cmd: python3 -c "import ctypes,os; P=os.environ['CONDA_PREFIX']; L=ctypes.CDLL(P+'/lib/libconfig.so'); L.config_init.argtypes=[ctypes.c_void_p]; L.config_destroy.argtypes=[ctypes.c_void_p]; L.config_read_string.argtypes=[ctypes.c_void_p,ctypes.c_char_p]; L.config_read_string.restype=ctypes.c_int; L.config_lookup_int.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.POINTER(ctypes.c_int)]; L.config_lookup_int.restype=ctypes.c_int; L.config_lookup_float.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.POINTER(ctypes.c_double)]; L.config_lookup_float.restype=ctypes.c_int; L.config_lookup_bool.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.POINTER(ctypes.c_int)]; L.config_lookup_bool.restype=ctypes.c_int; cfg=ctypes.create_string_buffer(128); L.config_init(cfg); assert L.config_read_string(cfg,b'count = 42; ratio = 3.5; enabled = true;') == 1; n=ctypes.c_int(); assert L.config_lookup_int(cfg,b'count',ctypes.byref(n)) == 1 and n.value == 42; f=ctypes.c_double(); assert L.config_lookup_float(cfg,b'ratio',ctypes.byref(f)) == 1 and abs(f.value-3.5) < 1e-9; b=ctypes.c_int(); assert L.config_lookup_bool(cfg,b'enabled',ctypes.byref(b)) == 1 and b.value == 1; L.config_destroy(cfg); print('libconfig-functional-ok')"
+  timeout: 120
