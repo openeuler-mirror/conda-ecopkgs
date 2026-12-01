@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 gnuplot 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/gnuplot-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gnuplot-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: gnuplot-cli-version
+  description: gnuplot 命令可执行并输出包含 gnuplot 的版本信息
+  category: smoke
+  cmd: gnuplot --version | grep -q gnuplot
+  timeout: 60
+- name: gnuplot-plot-function
+  description: 使用 dumb 终端绘制 sin(x) 并断言生成非空且含曲线标记的输出
+  category: functional
+  cmd: d=$(mktemp -d); gnuplot -e "set term dumb; set output '$d/plot.txt'; plot sin(x)" >/dev/null 2>&1; test -s "$d/plot.txt" && grep -q '[*]' "$d/plot.txt"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
