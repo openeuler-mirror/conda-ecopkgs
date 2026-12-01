@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 eigen 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/eigen-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','eigen-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compile-and-run-matrix-inverse
+  description: 编译并运行使用 Eigen 矩阵求逆与线性求解的 C++ 程序，同时断言 EIGEN 版本宏与申报版本一致
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf '%s\n' '#include <Eigen/Dense>' '#include <cstdlib>' '#include <iostream>' '#include <string>' 'int main(){' '  const char* e=std::getenv("PKG_VERSION");' '  if(!e) return 2;' '  Eigen::Matrix2d m; m<<1,2,3,4;' '  Eigen::Matrix2d inv=m.inverse();' '  if(!(m*inv).isApprox(Eigen::Matrix2d::Identity(),1e-9)) return 1;' '  Eigen::Vector2d b(5,11);' '  Eigen::Vector2d x=m.fullPivLu().solve(b);' '  if(!(m*x).isApprox(b,1e-9)) return 4;' '  std::string got=std::to_string(EIGEN_WORLD_VERSION)+"."+std::to_string(EIGEN_MAJOR_VERSION)+"."+std::to_string(EIGEN_MINOR_VERSION);' '  if(got!=e){ std::cout<<"version mismatch got="<<got<<" expected="<<e<<"\n"; return 3; }' '  std::cout<<"ok eigen="<<got<<" inverse+lu-solve ok\n";' '  return 0;' '}' > "$d/t.cpp" && g++ -std=c++14 -I"$CONDA_PREFIX/include/eigen3" "$d/t.cpp" -o "$d/t" && "$d/t"
+  timeout: 120
