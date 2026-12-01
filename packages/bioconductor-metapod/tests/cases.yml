@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bioconductor-metapod 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bioconductor-metapod-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioconductor-metapod-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: r-pvalue-combination
+  description: 加载 metapod 库，执行 parallelSimes 与 combineGroupedPValues 的 p 值合并并断言结果维度与列名
+  category: functional
+  cmd: Rscript -e 'library(metapod); p1 <- rbeta(100, 0.5, 1); p2 <- rbeta(100, 0.5, 1); res <- parallelSimes(list(p1, p2)); stopifnot(nrow(res) == 100, all(c("p.value", "representative", "influential") %in% colnames(res)), all(is.finite(res$p.value))); g <- rep(1:10, each=10); gr <- combineGroupedPValues(rbeta(100, 0.5, 1), g, method="holm-min"); stopifnot(nrow(gr) == length(unique(g)), "p.value" %in% colnames(gr)); cat("metapod functional ok\n")'
+  timeout: 300
