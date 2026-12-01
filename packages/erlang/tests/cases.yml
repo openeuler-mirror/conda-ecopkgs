@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 erlang 版本必须等于申报版本
+  category: functional
+  cmd: "ls \"${CONDA_PREFIX}/conda-meta/erlang-${PKG_VERSION}-\"*.json"
+  timeout: 60
+- name: erlang-runtime-version
+  description: erl 报告的 OTP 主版本必须与申报版本一致
+  category: functional
+  cmd: "v=$(erl -noshell -eval 'io:put_chars(erlang:system_info(otp_release)), halt(0).') && [ $v = ${PKG_VERSION%%.*} ]"
+  timeout: 60
+- name: erlang-eval-compute
+  description: erl 非交互执行列表求和并断言结果
+  category: functional
+  cmd: erl -noshell -eval 'case lists:sum(lists:seq(1,100)) of 5050 -> halt(0); _ -> halt(1) end.'
+  timeout: 120
+- name: erlang-compile-run
+  description: erlc 编译模块并运行断言 Fibonacci 计算结果
+  category: functional
+  cmd: "d=$(mktemp -d); trap 'rm -rf $d' EXIT; echo '-module(ecopkg_smoke). -export([fib/1]). fib(0)->0;fib(1)->1;fib(N)->fib(N-1)+fib(N-2).' > $d/ecopkg_smoke.erl; (cd $d && erlc ecopkg_smoke.erl) && erl -noshell -eval 'case ecopkg_smoke:fib(10) of 55 -> halt(0); _ -> halt(1) end.' -pa $d"
+  timeout: 120
