@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 repeatscout 版本必须等于申报版本
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/repeatscout-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','repeatscout-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cli-version
+  description: RepeatScout 帮助信息输出的版本号必须包含申报版本
+  category: smoke
+  cmd: 'RepeatScout 2>&1 | grep -F "RepeatScout Version ${PKG_VERSION}"'
+  timeout: 60
+- name: functional-de-novo-repeat
+  description: 用三段串联同源序列构建 l-mer 频率表并运行 RepeatScout，断言输出 FASTA 包含重复家族共识记录
+  category: functional
+  cmd: 'd=$(mktemp -d) && python3 -c "import random; random.seed(7); m=\"\".join(random.choice(\"ACGT\") for _ in range(100)); s=\"\".join(random.choice(\"ACGT\") for _ in range(600)); print(\">test\"); print(m+s+m+s+m)" > "$d/in.fa" && build_lmer_table -l 8 -sequence "$d/in.fa" -freq "$d/in.freq" >/dev/null 2>&1 && RepeatScout -sequence "$d/in.fa" -output "$d/out.fa" -freq "$d/in.freq" -l 8 >/dev/null 2>&1 && grep -q "^>R=" "$d/out.fa"; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 180
