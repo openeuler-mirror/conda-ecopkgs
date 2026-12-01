@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 gatk 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/gatk-${PKG_VERSION}-"*.json >/dev/null 2>&1
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gatk-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cli-version
+  description: gatk3 命令行上报的版本号必须与申报版本一致
+  category: functional
+  cmd: gatk3 --version 2>/dev/null | grep -q "^${PKG_VERSION}"
+  timeout: 120
+- name: fasta-stats
+  description: 对最小 FASTA 参考运行 FastaStats 分析，验证总碱基统计输出正确
+  category: functional
+  cmd: python3 -c "import os,shutil,subprocess,sys,tempfile; d=tempfile.mkdtemp(); fa=os.path.join(d,'ref.fa'); seq='ACGTACGTACGTACGTACGT'; h='>chr1\n'; open(fa,'w').write(h+seq+'\n'); ln=len(seq); off=len(h); open(fa+'.fai','w').write('chr1\t%d\t%d\t%d\t%d\n'%(ln,off,ln,ln+1)); open(fa[:-3]+'.dict','w').write('@HD\tVN:1.0\tSO:unsorted\n@SQ\tSN:chr1\tLN:%d\n'%ln); p=subprocess.run(['gatk3','-Xms128m','-Xmx1g','-T','FastaStats','-R',fa],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL); out=p.stdout.decode(); shutil.rmtree(d,ignore_errors=True); sys.exit(0 if (p.returncode==0 and 'Total bases' in out and str(ln) in out) else 1)"
+  timeout: 300
