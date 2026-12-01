@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 openlb 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/openlb-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','openlb-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: ostreammanager-functional
+  description: 编译并运行使用 olb::OstreamManager 的程序，链接 libolbcore 并断言输出带 [olb-test] 前缀
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf '%s\n' '#include "io/ostreamManager.h"' 'int main(){ olb::OstreamManager clout("olb-test"); clout << "hello" << std::endl; return 0; }' > "$d/t.cpp" && g++ -std=c++17 -I"$CONDA_PREFIX/include/openlb" "$d/t.cpp" -L"$CONDA_PREFIX/lib" -Wl,-rpath,"$CONDA_PREFIX/lib" -lolbcore -o "$d/t" && "$d/t" 2>&1 | grep -q 'olb-test'
+  timeout: 180
