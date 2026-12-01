@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 psutil 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/psutil-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','psutil-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-smoke
+  description: 导入 psutil 并调用进程/CPU/内存 API 验证真实功能可用且版本匹配
+  category: functional
+  cmd: python3 -c "import psutil, os; assert psutil.__version__ == '${PKG_VERSION}', ('version mismatch', psutil.__version__, '${PKG_VERSION}'); p = psutil.Process(os.getpid()); assert p.pid == os.getpid() and p.ppid() > 0; assert psutil.cpu_count(logical=True) > 0; assert psutil.cpu_times().user >= 0; m = psutil.virtual_memory(); assert m.total > 0; print('psutil functional ok', psutil.__version__)"
+  timeout: 120
