@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: fastx-toolkit-installed-version
+  description: 已安装的 fastx_toolkit 版本必须等于申报的 PKG_VERSION
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/fastx_toolkit-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: fastx-toolkit-package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','fastx_toolkit-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: fastx-toolkit-fastq-to-fasta
+  description: 用最小 FASTQ 真实跑通 fastq_to_fasta 转换，断言输出 FASTA 非空且含 header 与序列
+  category: functional
+  cmd: tmp=$(mktemp -d); printf '@SEQ1\nACGTACGTAC\n+\nIIIIIIIIII\n' > "$tmp/in.fq"; fastq_to_fasta -i "$tmp/in.fq" -o "$tmp/out.fa"; rc=$?; test $rc -eq 0 && test -s "$tmp/out.fa" && grep -q '>' "$tmp/out.fa" && grep -q 'ACGTACGTAC' "$tmp/out.fa"; rc2=$?; rm -rf "$tmp"; exit $rc2
+  timeout: 120
