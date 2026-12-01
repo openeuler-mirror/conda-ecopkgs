@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 gperftools 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/gperftools-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gperftools-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: tcmalloc-alloc-free
+  description: 通过 ctypes 调用 libtcmalloc 的 tc_malloc/tc_realloc/tc_free 完成分配并释放
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(p,'lib','libtcmalloc.so*'))[0]; l=ctypes.CDLL(so); l.tc_malloc.restype=ctypes.c_void_p; l.tc_malloc.argtypes=[ctypes.c_size_t]; l.tc_realloc.restype=ctypes.c_void_p; l.tc_realloc.argtypes=[ctypes.c_void_p,ctypes.c_size_t]; l.tc_free.argtypes=[ctypes.c_void_p]; m=l.tc_malloc(1024); assert m, 'tc_malloc failed'; m2=l.tc_realloc(m,2048); assert m2, 'tc_realloc failed'; l.tc_free(m2); print('tcmalloc alloc/realloc/free ok')"
+  timeout: 60
+- name: cpu-profiler-start-stop
+  description: 通过 ctypes 调用 libprofiler 的 ProfilerStart/ProfilerStop 生成 CPU profile 文件
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,tempfile; p=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(p,'lib','libprofiler.so*'))[0]; l=ctypes.CDLL(so); l.ProfilerStart.restype=ctypes.c_int; l.ProfilerStart.argtypes=[ctypes.c_char_p]; l.ProfilerStop.argtypes=[]; fd,path=tempfile.mkstemp(suffix='.prof'); os.close(fd); os.remove(path); r=l.ProfilerStart(path.encode()); assert r==1, 'ProfilerStart failed'; l.ProfilerStop(); assert os.path.exists(path), 'profile not created'; os.remove(path); print('cpu profiler ok')"
+  timeout: 60
