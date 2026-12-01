@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 idba 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/idba-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','idba-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: fq2fa-convert
+  description: 用 fq2fa 将 FASTQ 读段转换为 FASTA 并断言序列被完整写出
+  category: functional
+  cmd: d=$(mktemp -d) && printf '@r1\nACGTACGTACGTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIII\n' > "$d/in.fq" && fq2fa "$d/in.fq" "$d/out.fa" && grep -q 'ACGTACGTACGTACGTACGT' "$d/out.fa"; rc=$?; rm -rf "$d"; test $rc -eq 0
+  timeout: 120
+- name: idba-ud-assemble
+  description: 用 idba_ud 对合成短读序列执行一次完整的迭代 de Bruijn 图组装并断言产出组装结果
+  category: functional
+  cmd: d=$(mktemp -d) && s=ACGTACGTCGTAGCTAGCATGCTAGCTAGCTCGATCGATCGATCGATGCTAGCTAGCTAGCTAGCATGCATGCATGCATGCTAGCTAGCTAGCTAGCTAG && { for i in $(seq 1 12); do printf '>r%s\n%s\n' "$i" "$s"; done; } > "$d/reads.fa" && idba_ud -r "$d/reads.fa" -o "$d/out" --mink 20 --maxk 20 --min_contig 20 --num_threads 1 >/dev/null 2>&1 && test -f "$d/out/end" && test -s "$d/out/contig.fa" && test -f "$d/out/scaffold.fa"; rc=$?; rm -rf "$d"; test $rc -eq 0
+  timeout: 300
