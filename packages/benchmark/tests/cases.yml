@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 benchmark 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/benchmark-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','benchmark-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: pkgconfig-version
+  description: 安装的 benchmark.pc 元数据版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import os; p=os.path.join(os.environ['CONDA_PREFIX'],'lib','pkgconfig','benchmark.pc'); v=[l.split()[1] for l in open(p) if l.startswith('Version:')][0]; assert v==os.environ['PKG_VERSION'],'benchmark.pc %s != %s'%(v,os.environ['PKG_VERSION']); print('benchmark pkgconfig version',v)"
+  timeout: 60
+- name: library-lifecycle
+  description: 通过 ctypes 加载 libbenchmark 并跑通 Initialize/RunSpecifiedBenchmarks/Shutdown 完整生命周期
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=[x for x in glob.glob(os.path.join(p,'lib','libbenchmark.so*')) if os.path.isfile(x)][0]; L=ctypes.CDLL(so); init=L._ZN9benchmark10InitializeEPiPPcPFvvE; init.argtypes=[ctypes.POINTER(ctypes.c_int),ctypes.c_void_p,ctypes.c_void_p]; init.restype=None; run=L._ZN9benchmark22RunSpecifiedBenchmarksEv; run.restype=ctypes.c_size_t; shutdown=L._ZN9benchmark8ShutdownEv; shutdown.restype=None; argc=ctypes.c_int(0); init(ctypes.byref(argc),None,None); n=run(); assert n==0,'unexpected benchmark count %d'%n; shutdown(); print('benchmark lifecycle ok, matched benchmarks',n)"
+  timeout: 120
