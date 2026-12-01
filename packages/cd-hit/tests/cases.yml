@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 cd-hit 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/cd-hit-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','cd-hit-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cluster-protein
+  description: 用 cd-hit 对两条完全相同且长度足够的蛋白质序列聚类，应归入同一簇并只输出一条代表序列
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>s1\nMKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKV\n>s2\nMKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEKAVQVKV\n' > "$d/in.fa" && cd-hit -i "$d/in.fa" -o "$d/out" -c 0.9 -T 1 >/dev/null 2>&1; rc=$?; test "$(grep -c '^>' "$d/out" 2>/dev/null)" = 1 && grep -q '>Cluster 0' "$d/out.clstr"; r2=$?; rm -rf "$d"; test $rc -eq 0 -a $r2 -eq 0
+  timeout: 120
