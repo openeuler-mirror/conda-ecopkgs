@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: Verify the installed alphafold conda package version matches PKG_VERSION
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/alphafold-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: Verify all files declared in alphafold conda metadata exist on disk
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','alphafold-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: residue-constants
+  description: Import alphafold.common.residue_constants and validate the standard amino-acid table and one-hot encoding
+  category: functional
+  cmd: python3 -c "from alphafold.common import residue_constants as rc; assert ''.join(rc.restypes) == 'ARNDCQEGHILKMFPSTWYV', rc.restypes; assert rc.restype_num == 20; oh = rc.sequence_to_onehot('ACDE', rc.restype_order); assert oh.shape == (4, 20), oh.shape; assert int(oh.sum()) == 4; print('alphafold residue_constants OK', oh.shape)"
+  timeout: 120
