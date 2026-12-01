@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 hmmer 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/hmmer-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','hmmer-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-output
+  description: hmmbuild 帮助输出的 HMMER 版本必须与申报版本一致
+  category: functional
+  cmd: hmmbuild -h 2>&1 | grep -q "HMMER ${PKG_VERSION}"
+  timeout: 60
+- name: functional-hmmbuild-hmmsearch
+  description: 用 hmmbuild 从对齐构建 profile HMM，再用 hmmsearch 检索同源序列并断言命中
+  category: functional
+  cmd: d=$(mktemp -d) && printf '>s1\nACDEFGHIKLMNPQ\n>s2\nACDEFGHIKLMNPQ\n' > "$d/align.fa" && hmmbuild "$d/m.hmm" "$d/align.fa" >/dev/null 2>&1 && printf '>q\nACDEFGHIKLMNPQ\n' > "$d/q.fa" && hmmsearch "$d/m.hmm" "$d/q.fa" > "$d/out.txt" 2>&1; rc=$?; ok=1; [ $rc -eq 0 ] && grep -q '>> q' "$d/out.txt" && ok=0; rm -rf "$d"; [ $ok -eq 0 ]
+  timeout: 120
