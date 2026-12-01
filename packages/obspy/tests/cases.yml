@@ -1,0 +1,12 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-check
+  description: 已安装的 obspy 模块版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import obspy; v=obspy.__version__; assert v == '${PKG_VERSION}', v; print(v)"
+  timeout: 120
+- name: functional-io-processing
+  description: 生成 miniSEED 波形、重新读取并执行去均值与带通滤波以验证解析与信号处理能力
+  category: functional
+  cmd: tmp=$(mktemp -d) && export MYTMP="$tmp" && python3 -c "import os, numpy as np, obspy; from obspy import Trace; tr=Trace(data=np.sin(np.linspace(0.0, 40.0*np.pi, 4000))); tr.stats.sampling_rate=100.0; p=os.path.join(os.environ['MYTMP'],'t.mseed'); tr.write(p, format='MSEED'); st=obspy.read(p); assert len(st)==1 and len(st[0].data)==4000; st.detrend('demean'); st.filter('bandpass', freqmin=5.0, freqmax=40.0); print('ok', len(st), len(st[0].data))" && rm -rf "$tmp"
+  timeout: 120
