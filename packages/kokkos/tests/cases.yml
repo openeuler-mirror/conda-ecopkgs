@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 kokkos 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/kokkos-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','kokkos-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compile-run-serial-parallel
+  description: 编译并运行使用 Kokkos::Serial 的 parallel_for/parallel_reduce 程序，断言归约结果正确
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf '%s\n' '#include <Kokkos_Core.hpp>' '#include <iostream>' 'int main(int argc, char* argv[]){' '  Kokkos::initialize(argc, argv);' '  {' '    using Space = Kokkos::Serial;' '    const int N = 100;' '    Kokkos::View<int*, Space> a("a", N);' '    Kokkos::parallel_for("fill", Kokkos::RangePolicy<Space>(0, N), KOKKOS_LAMBDA(int i) { a(i) = i * 2; });' '    int sum = 0;' '    Kokkos::parallel_reduce("sum", Kokkos::RangePolicy<Space>(0, N), KOKKOS_LAMBDA(int i, int& l) { l += a(i); }, sum);' '    if (sum != N * (N - 1)) return 1;' '    std::cout << "serial sum=" << sum << std::endl;' '  }' '  Kokkos::finalize();' '  return 0;' '}' > "$d/t.cpp" && g++ -std=c++17 -I"$CONDA_PREFIX/include" -L"$CONDA_PREFIX/lib" "$d/t.cpp" -o "$d/t" -lkokkoscore && LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$d/t" | grep -q 'serial sum=9900'
+  timeout: 180
