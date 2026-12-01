@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: cnvnator-version
+  description: cnvnator 无参运行输出的版本号必须等于申报版本
+  category: smoke
+  cmd: 'cnvnator 2>&1 | grep -q "CNVnator v${PKG_VERSION}"'
+  timeout: 60
+- name: cnvnator-package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','cnvnator-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cnvnator-vcf-to-root
+  description: 用最小 VCF 真实跑通 -vcf 子命令，把 SNP 写入 ROOT 文件并断言输出
+  category: functional
+  cmd: 't=$(mktemp -d); printf "##fileformat=VCFv4.2\n##contig=<ID=chr1,length=1000000>\n##FORMAT=<ID=GT,Number=1,Type=String,Description=\"Genotype\">\n##FORMAT=<ID=AD,Number=.,Type=Integer,Description=\"Allelic depths\">\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tsample1\nchr1\t100\t.\tA\tG\t60\tPASS\t.\tGT:AD\t0/1:10,5\n" > "$t/in.vcf"; cnvnator -root "$t/out.root" -vcf "$t/in.vcf" > "$t/log" 2>&1; rc=$?; test $rc -eq 0 && test -s "$t/out.root" && grep -q "Total of 1 SNPs were placed" "$t/log"; rc2=$?; rm -rf "$t"; exit $rc2'
+  timeout: 180
