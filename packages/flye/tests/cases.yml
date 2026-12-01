@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-check
+  description: flye 报告的版本号必须包含申报的版本
+  category: smoke
+  cmd: flye --version 2>&1 | grep -qF "${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','flye-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: toy-assembly
+  description: 用 flye 自带测试数据完成一次端到端 de novo 组装
+  category: functional
+  cmd: python -c "import flye.tests.test_toy as t; t.main()"
+  timeout: 300
