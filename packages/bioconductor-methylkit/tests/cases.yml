@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bioconductor-methylkit 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bioconductor-methylkit-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioconductor-methylkit-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: methylation-pipeline
+  description: 加载 methylKit，读取示例甲基化调用文件并执行 unite 与 calculateDiffMeth，断言返回甲基化对象与差异甲基化结果
+  category: functional
+  cmd: Rscript -e 'library(methylKit); fl <- list(system.file("extdata","test1.myCpG.txt",package="methylKit"), system.file("extdata","test2.myCpG.txt",package="methylKit"), system.file("extdata","control1.myCpG.txt",package="methylKit"), system.file("extdata","control2.myCpG.txt",package="methylKit")); obj <- methRead(fl, sample.id=list("test1","test2","ctrl1","ctrl2"), assembly="hg18", treatment=c(1,1,0,0), context="CpG", mincov=10); meth <- unite(obj); stopifnot(is(meth,"methylBase"), nrow(meth) >= 1); diff <- calculateDiffMeth(meth); stopifnot(is(diff,"methylDiff"), all(c("pvalue","qvalue","meth.diff") %in% colnames(diff))); cat("methylKit functional ok\n")'
+  timeout: 300
