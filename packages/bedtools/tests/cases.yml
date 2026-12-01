@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bedtools 版本必须等于申报版本
+  category: smoke
+  cmd: 'bedtools --version 2>&1 | grep -q "bedtools v${PKG_VERSION}"'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bedtools-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-intersect
+  description: 用 bedtools intersect 计算两个 BED 区间的交集验证真实功能
+  category: functional
+  cmd: 't=$(mktemp -d); printf "chr1\t0\t10\nchr1\t20\t30\n" > "$t/a.bed"; printf "chr1\t5\t15\n" > "$t/b.bed"; bedtools intersect -a "$t/a.bed" -b "$t/b.bed" | tr "\t" " " | grep -q "chr1 0 10"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
+- name: functional-merge
+  description: 用 bedtools merge 合并重叠 BED 区间验证真实功能
+  category: functional
+  cmd: 't=$(mktemp -d); printf "chr1\t0\t10\nchr1\t5\t15\nchr1\t20\t25\n" > "$t/a.bed"; bedtools merge -i "$t/a.bed" | tr "\t" " " | grep -q "chr1 0 15"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
