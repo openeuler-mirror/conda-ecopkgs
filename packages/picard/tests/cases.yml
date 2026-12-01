@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 picard 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/picard-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','picard-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: sam-to-bam
+  description: 使用 SamFormatConverter 将最小合法 SAM 转换为 BAM 并校验输出非空
+  category: functional
+  cmd: 't=$(mktemp -d); printf "@HD\tVN:1.6\tSO:unknown\n@SQ\tSN:chr1\tLN:100\nr1\t0\tchr1\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\tIIIIIIIIII\n" > "$t/in.sam"; picard SamFormatConverter I="$t/in.sam" O="$t/out.bam" >/dev/null 2>&1 && test -s "$t/out.bam"; r=$?; rm -rf "$t"; exit $r'
+  timeout: 300
