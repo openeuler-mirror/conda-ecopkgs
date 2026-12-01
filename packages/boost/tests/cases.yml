@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 boost 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/boost-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','boost-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compile-and-run-lexical-cast
+  description: 编译并运行使用 boost::lexical_cast 与 boost::optional 的 C++ 程序，同时断言 BOOST_VERSION 与申报版本一致
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf '%s\n' '#include <boost/lexical_cast.hpp>' '#include <boost/optional.hpp>' '#include <boost/version.hpp>' '#include <cstdlib>' '#include <iostream>' '#include <string>' 'int main(){' '  const char* e=std::getenv("PKG_VERSION");' '  if(!e) return 2;' '  std::string s=boost::lexical_cast<std::string>(42);' '  boost::optional<int> o=boost::make_optional(7);' '  std::string got=std::to_string(BOOST_VERSION/100000)+"."+std::to_string((BOOST_VERSION/100)%1000)+"."+std::to_string(BOOST_VERSION%100);' '  if(s!="42" || !o || *o!=7) return 1;' '  if(got!=e){ std::cout<<"version mismatch got="<<got<<" expected="<<e<<"\n"; return 3; }' '  std::cout<<"ok boost="<<got<<" lexical_cast="<<s<<" optional="<<*o<<"\n";' '  return 0;' '}' > "$d/t.cpp" && g++ -std=c++17 "$d/t.cpp" -o "$d/t" && "$d/t"
+  timeout: 120
