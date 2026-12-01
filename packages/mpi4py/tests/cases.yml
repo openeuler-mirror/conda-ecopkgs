@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 导入 mpi4py 并断言报告版本等于申报版本
+  category: functional
+  cmd: python3 -c "import os,sys,mpi4py; v=mpi4py.__version__; print('mpi4py',v,'expected','${PKG_VERSION}'); sys.exit(0 if v=='${PKG_VERSION}' else 1)"
+  timeout: 60
+- name: mpi-collective-smoke
+  description: 通过 MPI 单进程初始化并用 allreduce/barrier 真实跑一次集合通信
+  category: functional
+  cmd: python3 -c "from mpi4py import MPI; c=MPI.COMM_WORLD; r=c.Get_rank(); s=c.Get_size(); t=c.allreduce(r+1, op=MPI.SUM); c.barrier(); print('mpi4py ok rank=%d size=%d allreduce=%d'%(r,s,t)); import sys; sys.exit(0 if s>=1 and t==s else 1)"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','mpi4py-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
