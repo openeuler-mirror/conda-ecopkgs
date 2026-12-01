@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: pigz 报告的版本必须等于申报版本
+  category: smoke
+  cmd: pigz --version 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','pigz-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compress-decompress-roundtrip
+  description: 压缩后解压，文件内容必须无损还原
+  category: functional
+  cmd: 't=$(mktemp -d); printf "pigz functional test content\n" > "$t/in.txt"; pigz "$t/in.txt" && test -f "$t/in.txt.gz" && pigz -d "$t/in.txt.gz" && grep -q "pigz functional test content" "$t/in.txt"; r=$?; rm -rf "$t"; exit $r'
+  timeout: 120
+- name: stdout-pipe
+  description: 通过 stdin/stdout 管道压缩并解压，校验 gzip 数据流正确
+  category: integration
+  cmd: printf "pigz stream\n" | pigz -c | pigz -dc | grep -q "pigz stream"
+  timeout: 120
