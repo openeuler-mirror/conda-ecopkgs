@@ -1,0 +1,18 @@
+# generated-by: auto-upgrade
+# 由 openEuler Docker 自动升级流水线生成
+cases:
+- name: installed-version
+  description: 已安装的 gromacs 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/gromacs-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gromacs-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: minimal-md-simulation
+  description: 用最小双原子 LJ 体系(300 K 初速度)跑通 grompp 预处理与 mdrun 分子动力学模拟并产出轨迹
+  category: functional
+  cmd: d=$(mktemp -d) && cd "$d" && printf '%s\n' 'test' '2' '    1MOL      A    1   1.500   1.500   1.500' '    1MOL      A    2   1.880   1.500   1.500' '   3.00000   3.00000   3.00000' > conf.gro && printf '%s\n' '[ defaults ]' '1 1 no 1.0 1.0' '' '[ atomtypes ]' 'LJ 1 1.0 0.0 A 0.34 1.0' '' '[ moleculetype ]' 'MOL 1' '' '[ atoms ]' '1 LJ 1 MOL A 1 0.0' '2 LJ 1 MOL A 2 0.0' '' '[ system ]' 'test' '' '[ molecules ]' 'MOL 1' > topol.top && printf '%s\n' 'integrator = md' 'nsteps = 10' 'dt = 0.001' 'nstlist = 1' 'gen_vel = yes' 'gen_temp = 300' 'gen_seed = 42' 'nstxout = 5' > grompp.mdp && gmx grompp -f grompp.mdp -c conf.gro -p topol.top -o topol.tpr && gmx mdrun -s topol.tpr -ntmpi 1 -ntomp 1 && test -f confout.gro && test -f traj.trr && cd / && rm -rf "$d"
+  timeout: 180
