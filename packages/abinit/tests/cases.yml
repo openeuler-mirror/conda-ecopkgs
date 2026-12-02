@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 abinit 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/abinit-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','abinit-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-check
+  description: abinit --version 输出的版本号必须与申报版本一致
+  category: smoke
+  cmd: 'abinit --version 2>&1 | grep -Fq "${PKG_VERSION}"'
+  timeout: 60
+- name: build-info
+  description: abinit -b 初始化 MPI 并输出含构建信息与 LibXC/HDF5/NetCDF 连接器的报告
+  category: functional
+  cmd: 'abinit -b 2>&1 | grep -qE "Build Information|LibXC|HDF5|NetCDF"'
+  timeout: 120
