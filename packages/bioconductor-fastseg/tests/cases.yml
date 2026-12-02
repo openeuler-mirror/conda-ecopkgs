@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 bioconductor-fastseg 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bioconductor-fastseg-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioconductor-fastseg-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: r-version-check
+  description: R 内加载 fastseg 后 packageVersion 输出必须等于申报版本
+  category: smoke
+  cmd: Rscript -e 'v <- as.character(packageVersion("fastseg")); cat(v, "\n"); stopifnot(v == Sys.getenv("PKG_VERSION"))'
+  timeout: 120
+- name: fastseg-segmentation
+  description: 加载 fastseg，按包自带示例构造含均值增益（mean=3 区段）的合成数据执行分段，断言返回 GRanges、元数据列完整、num.mark 求和等于输入长度且检测到增益区段（seg.mean>2）。原对称双水平数据会被自动阈值 median±1.5sd 同时排除而只产生 1 个分段
+  category: functional
+  cmd: Rscript -e 'library(fastseg); set.seed(42); x <- rnorm(500, sd=0.5); x[150:200] <- rnorm(51, mean=3, sd=0.5); res <- fastseg(x); stopifnot(inherits(res, "GRanges"), length(res) >= 2, all(c("ID","num.mark","seg.mean","startRow","endRow") %in% colnames(mcols(res))), sum(mcols(res)$num.mark) == 500, max(mcols(res)$seg.mean) > 2); cat("fastseg functional ok\n")'
+  timeout: 300
