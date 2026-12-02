@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 leveldb 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/leveldb-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','leveldb-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: c-api-version
+  description: 通过 C API 读取的主次版本号必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import ctypes,os; lib=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libleveldb.so')); lib.leveldb_major_version.restype=ctypes.c_int; lib.leveldb_minor_version.restype=ctypes.c_int; maj=lib.leveldb_major_version(); mnr=lib.leveldb_minor_version(); got='%d.%d'%(maj,mnr); exp=os.environ['PKG_VERSION']; assert got==exp,'version %s != %s'%(got,exp); print('leveldb',got)"
+  timeout: 60
+- name: functional-roundtrip
+  description: 通过 C API 完成写入与读取的往返一致性校验
+  category: functional
+  cmd: python3 -c "import ctypes,os,tempfile,shutil; lib=ctypes.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','libleveldb.so')); P=ctypes.c_void_p; C=ctypes.c_char_p; S=ctypes.c_size_t; lib.leveldb_options_create.restype=P; lib.leveldb_options_destroy.argtypes=[P]; lib.leveldb_options_set_create_if_missing.argtypes=[P,ctypes.c_uint8]; lib.leveldb_open.argtypes=[P,C,ctypes.POINTER(C)]; lib.leveldb_open.restype=P; lib.leveldb_close.argtypes=[P]; lib.leveldb_writeoptions_create.restype=P; lib.leveldb_writeoptions_destroy.argtypes=[P]; lib.leveldb_readoptions_create.restype=P; lib.leveldb_readoptions_destroy.argtypes=[P]; lib.leveldb_put.argtypes=[P,P,C,S,C,S,ctypes.POINTER(C)]; lib.leveldb_get.argtypes=[P,P,C,S,ctypes.POINTER(S),ctypes.POINTER(C)]; lib.leveldb_get.restype=P; lib.leveldb_free.argtypes=[P]; lib.leveldb_destroy_db.argtypes=[P,C,ctypes.POINTER(C)]; d=tempfile.mkdtemp(); e=ctypes.c_char_p(); o=lib.leveldb_options_create(); lib.leveldb_options_set_create_if_missing(o,1); db=lib.leveldb_open(o,d.encode(),ctypes.byref(e)); assert db,'open failed '+(e.value or b'').decode(); w=lib.leveldb_writeoptions_create(); r=lib.leveldb_readoptions_create(); k=b'hello'; v=b'world'; lib.leveldb_put(db,w,k,len(k),v,len(v),ctypes.byref(e)); n=ctypes.c_size_t(); g=lib.leveldb_get(db,r,k,len(k),ctypes.byref(n),ctypes.byref(e)); assert g,'get failed '+(e.value or b'').decode(); out=ctypes.string_at(g,n.value); lib.leveldb_free(g); assert out==v,'value mismatch'; lib.leveldb_close(db); lib.leveldb_destroy_db(o,d.encode(),ctypes.byref(e)); lib.leveldb_writeoptions_destroy(w); lib.leveldb_readoptions_destroy(r); lib.leveldb_options_destroy(o); shutil.rmtree(d,ignore_errors=True); print('leveldb put/get roundtrip ok')"
+  timeout: 120
