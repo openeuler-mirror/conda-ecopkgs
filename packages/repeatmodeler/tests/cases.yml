@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 repeatmodeler 版本必须与申报版本一致
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/repeatmodeler-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','repeatmodeler-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cli-version
+  description: RepeatModeler -version 输出必须包含申报版本号
+  category: smoke
+  cmd: 'RepeatModeler -version 2>&1 | grep -F "RepeatModeler version ${PKG_VERSION}"'
+  timeout: 120
+- name: builddatabase-smoke
+  description: 用一段 DNA 序列构建 RepeatModeler 数据库并断言生成 blast 库与 translation 文件
+  category: functional
+  cmd: 't=$(mktemp -d) && printf ">seq1 desc\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n" > "$t/in.fa" && (cd "$t" && BuildDatabase -name testdb in.fa > out.log 2>&1) && grep -F "added to database" "$t/out.log" && test -s "$t/testdb.translation" && test -s "$t/testdb.nsq"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 180
