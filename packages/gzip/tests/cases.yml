@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: gzip CLI 报告的版本必须包含申报版本号
+  category: functional
+  cmd: gzip --version 2>&1 | grep -qF "${PKG_VERSION}" && echo "gzip ${PKG_VERSION} ok"
+  timeout: 60
+- name: compress-decompress-roundtrip
+  description: 压缩再解压一个文件，断言内容与原始数据一致且产物文件存在
+  category: functional
+  cmd: d=$(mktemp -d) && printf 'hello gzip world\n' > "$d/f.txt" && gzip "$d/f.txt" && test -f "$d/f.txt.gz" && gzip -d "$d/f.txt.gz" && test "$(cat "$d/f.txt")" = "hello gzip world" && rm -rf "$d" && echo gzip-roundtrip-ok
+  timeout: 120
+- name: zcat-stream-decompress
+  description: 用 zcat 直接读取压缩流，断言输出内容与压缩前一致
+  category: functional
+  cmd: d=$(mktemp -d) && printf 'line1\nline2\n' > "$d/s.txt" && gzip -c "$d/s.txt" > "$d/s.txt.gz" && test "$(zcat "$d/s.txt.gz")" = "$(printf 'line1\nline2')" && rm -rf "$d" && echo zcat-ok
+  timeout: 120
