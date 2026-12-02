@@ -1,0 +1,31 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 log4cpp 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/log4cpp-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','log4cpp-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: log4cpp-config-version
+  description: log4cpp-config 自报版本(上游脚本固定输出 API 系列号 1.1，不含补丁号)必须与申报版本一致或为其点分前缀
+  category: smoke
+  cmd: |
+    v=$(log4cpp-config --version 2>&1); rc=$?
+    echo "log4cpp-config --version rc=$rc output=[$v] PKG_VERSION=$PKG_VERSION"
+    if [ $rc -ne 0 ] || [ -z "$v" ]; then echo "FAIL: log4cpp-config --version produced no version"; exit 1; fi
+    case "$PKG_VERSION" in "$v"|"$v".*) echo "reported version consistent with PKG_VERSION"; exit 0;; *) echo "FAIL: reported [$v] inconsistent with PKG_VERSION [$PKG_VERSION]"; exit 1;; esac
+  timeout: 60
+- name: log4cpp-config-toolchain
+  description: log4cpp-config 输出的头文件目录指向真实存在的 Category.hh，且链接参数引用 log4cpp 库
+  category: functional
+  cmd: python3 -c "import subprocess,os; p=os.environ['CONDA_PREFIX']; cfg=os.path.join(p,'bin','log4cpp-config'); c=subprocess.check_output([cfg,'--cflags'],text=True).strip(); inc=next(t[2:] for t in c.split() if t.startswith('-I')); assert os.path.isfile(os.path.join(inc,'log4cpp','Category.hh')),('header missing',inc); l=subprocess.check_output([cfg,'--libs'],text=True).strip(); assert '-llog4cpp' in l,('libs',l); print('log4cpp-config toolchain ok')"
+  timeout: 120
+- name: library-priority-roundtrip
+  description: 通过 C++ ABI 符号调用 getRootPriority/setRootPriority，校验默认根优先级为 INFO(600) 且可设置并恢复
+  category: functional
+  cmd: python3 -c "import ctypes as c,os; L=c.CDLL(os.path.join(os.environ['CONDA_PREFIX'],'lib','liblog4cpp.so')); g=getattr(L,'_ZN7log4cpp8Category15getRootPriorityEv'); g.restype=c.c_int; s=getattr(L,'_ZN7log4cpp8Category15setRootPriorityEi'); s.argtypes=[c.c_int]; a=g(); assert a==600,('unexpected default root priority',a); s(700); b=g(); assert b==700,('set failed',a,b); s(a); assert g()==a,('restore failed',a); print('log4cpp priority roundtrip ok')"
+  timeout: 120
