@@ -18,5 +18,5 @@ cases:
 - name: functional-compile
   description: 用 tsc 编译带类型标注的 TypeScript 并断言产出的 JavaScript 内容正确
   category: functional
-  cmd: 'd=$(mktemp -d) && printf "%s\n" "const greet = (name: string): string => \"Hello, \" + name;" "console.log(greet(\"world\"));" > "$d/main.ts" && tsc "$d/main.ts" --outDir "$d" --target es5 && test -f "$d/main.js" && grep -q "Hello, " "$d/main.js" && grep -q "console.log" "$d/main.js"; rc=$?; rm -rf "$d"; exit $rc'
+  cmd: 'd=$(mktemp -d) && printf "%s\n" "const greet = (name: string): string => \"Hello, \" + name;" "console.log(greet(\"world\"));" > "$d/main.ts" && tsc "$d/main.ts" --outDir "$d" --target es2020 && test -f "$d/main.js" && grep -q "Hello, " "$d/main.js" && grep -q "console.log" "$d/main.js"; rc=$?; rm -rf "$d"; exit $rc'
   timeout: 120
