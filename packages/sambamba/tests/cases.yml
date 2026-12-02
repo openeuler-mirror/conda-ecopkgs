@@ -1,0 +1,12 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 sambamba 版本必须等于申报版本
+  category: smoke
+  cmd: 'v=$(sambamba 2>&1 | grep -oE ''sambamba [0-9]+\.[0-9]+\.[0-9]+'' | head -1); test "$v" = "sambamba ${PKG_VERSION}"'
+  timeout: 60
+- name: functional-view-flagstat
+  description: 用 sambamba 把最小 SAM 转成 BAM 并运行 flagstat 验证真实功能
+  category: functional
+  cmd: 't=$(mktemp -d); printf "@HD\tVN:1.6\tSO:unsorted\n@SQ\tSN:chr1\tLN:1000\nread1\t0\tchr1\t1\t60\t10M\t*\t0\t0\tACGTACGTAC\tAAAAAAAAAA\n" > "$t/in.sam"; sambamba view -S -f bam -o "$t/out.bam" "$t/in.sam" && sambamba flagstat "$t/out.bam" | grep -q ''1 + 0 in total''; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
