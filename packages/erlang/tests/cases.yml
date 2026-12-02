@@ -1,9 +1,9 @@
 # generated-by: auto-upgrade
 cases:
 - name: installed-version
-  description: 已安装的 erlang 版本必须等于申报版本
+  description: 已安装的 erlang 版本必须与申报版本一致（conda 按 =<版本> 前缀匹配安装，允许 <申报版本>.x 补丁位延伸）
   category: functional
-  cmd: "ls \"${CONDA_PREFIX}/conda-meta/erlang-${PKG_VERSION}-\"*.json"
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; v=os.environ['PKG_VERSION']; m=sorted(glob.glob(os.path.join(p,'conda-meta','erlang-*.json'))); assert m, 'conda-meta has no erlang-*.json; files='+repr(sorted(os.listdir(os.path.join(p,'conda-meta')))[:40]); d=json.load(open(m[0])); iv=d.get('version',''); assert d.get('name')=='erlang', 'unexpected meta name '+repr(d.get('name')); assert iv==v or iv.startswith(v+'.'), 'installed '+iv+' != declared '+v+' (or '+v+'.x)'; print('installed erlang',iv,'matches declared',v)"
   timeout: 60
 - name: erlang-runtime-version
   description: erl 报告的 OTP 主版本必须与申报版本一致
