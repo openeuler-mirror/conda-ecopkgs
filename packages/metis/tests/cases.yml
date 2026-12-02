@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 metis 包版本号必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/metis-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: header-version
+  description: metis.h 中声明的 METIS_VER_MAJOR/MINOR/SUBMINOR 拼接结果必须等于申报版本
+  category: smoke
+  cmd: test "$(awk '/#define METIS_VER_MAJOR/{m=$3} /#define METIS_VER_MINOR/{n=$3} /#define METIS_VER_SUBMINOR/{s=$3} END{print m"."n"."s}' "$CONDA_PREFIX/include/metis.h")" = "${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','metis-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: gpmetis-partition
+  description: 用 gpmetis 将六节点路径图二路划分，断言生成的分区文件包含 6 行且出现两个分区
+  category: functional
+  cmd: d=$(mktemp -d) && printf '6 5\n2\n1 3\n2 4\n3 5\n4 6\n5\n' > "$d/g.graph" && gpmetis "$d/g.graph" 2 > "$d/out.log" 2>&1 && test -f "$d/g.graph.part.2" && test "$(wc -l < "$d/g.graph.part.2")" -eq 6 && test "$(sort -u "$d/g.graph.part.2" | wc -l)" -eq 2; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120
+- name: libmetis-partition
+  description: 通过 ctypes 加载 libmetis 并调用 METIS_SetDefaultOptions 与 METIS_PartGraphKway 完成真实图划分
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; so=sorted(glob.glob(os.path.join(p,'lib','libmetis.so*'))); assert so, 'libmetis not found'; lib=ctypes.CDLL(so[0]); idx=ctypes.c_int32; lib.METIS_SetDefaultOptions.restype=ctypes.c_int; lib.METIS_SetDefaultOptions.argtypes=[ctypes.POINTER(idx)]; opts=(idx*40)(); assert lib.METIS_SetDefaultOptions(opts)==1; lib.METIS_PartGraphKway.restype=ctypes.c_int; lib.METIS_PartGraphKway.argtypes=[ctypes.POINTER(idx)]*4+[ctypes.c_void_p]*3+[ctypes.POINTER(idx)]+[ctypes.c_void_p]*2+[ctypes.POINTER(idx)]*3; nvtxs=idx(6); ncon=idx(1); nparts=idx(2); xadj=(idx*7)(0,1,3,5,7,9,10); adjncy=(idx*10)(1,0,2,1,3,2,4,3,5,4); objval=idx(0); part=(idx*6)(); r=lib.METIS_PartGraphKway(ctypes.byref(nvtxs),ctypes.byref(ncon),xadj,adjncy,None,None,None,ctypes.byref(nparts),None,None,opts,ctypes.byref(objval),part); assert r==1, 'METIS_PartGraphKway failed'; assert sorted(set(list(part)))==[0,1], 'bad partition'; print('metis partition ok edgecut=%d parts=%s' % (objval.value,list(part)))"
+  timeout: 120
