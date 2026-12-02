@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 pandas 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/pandas-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','pandas-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-dataframe
+  description: 导入 pandas 并创建 DataFrame 完成列选择、聚合与形状断言，版本必须一致
+  category: functional
+  cmd: python3 -c "import os,pandas as pd; v=os.environ['PKG_VERSION']; assert pd.__version__==v,(pd.__version__,v); df=pd.DataFrame({'a':[1,2,3,4],'b':[5,6,7,8]}); assert df.shape==(4,2),df.shape; assert list(df.columns)==['a','b']; assert int(df['a'].sum())==10; assert int(df['b'].max())==8; print('pandas',v,'dataframe ok')"
+  timeout: 180
+- name: functional-csv-groupby
+  description: 从 CSV 文本读取数据并做分组聚合，验证 IO 与 groupby 核心功能
+  category: functional
+  cmd: python3 -c "import io,os,pandas as pd; df=pd.read_csv(io.StringIO('k,v\nx,1\ny,2\nx,3\ny,4\n')); g=df.groupby('k')['v'].sum().to_dict(); assert g=={'x':4,'y':6},g; print('pandas',os.environ['PKG_VERSION'],'csv groupby ok')"
+  timeout: 180

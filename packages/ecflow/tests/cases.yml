@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 ecflow 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/ecflow-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','ecflow-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-assert
+  description: 导入 ecflow Python 模块并断言运行时版本等于申报版本
+  category: functional
+  cmd: python3 -c "import ecflow,sys; v=ecflow.__version__; assert v==sys.argv[1], (v,sys.argv[1]); print('ecflow version', v)" "${PKG_VERSION}"
+  timeout: 60
+- name: cli-version
+  description: ecflow_client --version 输出中必须包含申报版本号
+  category: functional
+  cmd: ecflow_client --version | grep -F "version(" | grep -F "${PKG_VERSION}"
+  timeout: 60
+- name: defs-build
+  description: 使用 ecflow Python API 构建 Suite/Family/Task 定义树并断言结构
+  category: functional
+  cmd: python3 -c "import ecflow; d=ecflow.Defs(); s=d.add_suite('smoke'); s.add_variable('VAR','42'); f=s.add_family('f1'); t=f.add_task('t1'); t.add_variable('FRED','jones'); assert len(d)==1; assert [n.name() for n in d.suites]==['smoke']; assert t.name()=='t1'; assert [v.name() for v in s.variables]==['VAR']; print('ecflow defs build ok')"
+  timeout: 120

@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 rabbitmq-server 版本必须与申报版本一致
+  category: smoke
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/rabbitmq-server-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','rabbitmq-server-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: rabbitmq-version
+  description: rabbitmqctl version 输出的版本号必须与申报版本一致
+  category: smoke
+  cmd: 'rabbitmqctl version | grep -F "${PKG_VERSION}"'
+  timeout: 120
+- name: broker-startup-ping
+  description: 启动 RabbitMQ 节点并等待就绪后执行 rabbitmqctl ping 断言 Ping succeeded，随后停止节点
+  category: functional
+  cmd: 'ok=1; rabbitmq-server -detached; for i in $(seq 1 30); do rabbitmqctl await_startup --timeout=5 >/dev/null 2>&1 && { ok=0; break; }; sleep 2; done; [ $ok -eq 0 ] && { rabbitmqctl ping | grep -q "Ping succeeded" || ok=1; }; rabbitmqctl stop >/dev/null 2>&1; [ $ok -eq 0 ]'
+  timeout: 240

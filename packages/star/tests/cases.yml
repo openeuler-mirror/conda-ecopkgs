@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 star 版本必须与申报版本一致
+  category: smoke
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/star-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: star-version
+  description: STAR --version 输出必须包含申报版本号
+  category: smoke
+  cmd: 'STAR --version 2>&1 | grep -F "${PKG_VERSION}"'
+  timeout: 60
+- name: genome-generate
+  description: 用合成参考基因组执行 STAR genomeGenerate 并校验生成非空 SA 索引
+  category: functional
+  cmd: 'tmp=$(mktemp -d) && mkdir -p "$tmp/index" && { printf ">chr1\n"; yes ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT | head -n 5000 | tr -d "\n"; printf "\n"; } > "$tmp/genome.fa" && ( cd "$tmp" && STAR --runMode genomeGenerate --genomeDir index --genomeFastaFiles genome.fa --runThreadN 1 --limitGenomeGenerateRAM 1000000000 >/dev/null 2>&1 && test -s index/SA ) ; rc=$? ; rm -rf "$tmp" ; exit $rc'
+  timeout: 120

@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 numpy 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/numpy-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','numpy-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-array
+  description: 导入 numpy 并校验版本号，执行数组求和与矩阵乘法断言数值结果
+  category: functional
+  cmd: python3 -c "import numpy as np, os; v=os.environ['PKG_VERSION']; assert np.__version__==v, (np.__version__, v); a=np.arange(1,101,dtype=np.int64); assert a.sum()==5050; b=np.array([[1.0,2.0],[3.0,4.0]]); c=b@b; assert np.allclose(c,[[7.0,10.0],[15.0,22.0]]); print('numpy',np.__version__,'array ok')"
+  timeout: 120
+- name: functional-linalg
+  description: 求解线性方程组并计算实对称矩阵特征值以验证 LAPACK 正常运行
+  category: functional
+  cmd: python3 -c "import numpy as np; a=np.array([[3.0,1.0],[1.0,2.0]]); b=np.array([9.0,8.0]); x=sorted(np.linalg.solve(a,b).round(6).tolist()); assert x==[2.0,3.0], x; e=np.sort(np.linalg.eigvalsh(a)); assert np.allclose(e,[(5-np.sqrt(5.0))/2,(5+np.sqrt(5.0))/2]), e; print('linalg ok')"
+  timeout: 120

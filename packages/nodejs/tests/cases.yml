@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 nodejs 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/nodejs-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-output
+  description: node --version 输出的版本必须与申报版本一致
+  category: functional
+  cmd: test "$(node --version)" = "v${PKG_VERSION}"
+  timeout: 60
+- name: functional-js
+  description: 用 node -e 执行 JavaScript 完成数组映射与求和并断言结果，验证运行时可用
+  category: functional
+  cmd: node -e 'const r=[1,2,3,4,5].map(x=>x*x).reduce((a,b)=>a+b,0); if(r!==55){process.exit(1)} console.log("nodejs-functional-ok")'
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','nodejs-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120

@@ -1,0 +1,31 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 smcpp 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/smcpp-${PKG_VERSION}-"*.json
+  timeout: 60
+
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','smcpp-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+
+- name: cli-version
+  description: smc++ version 输出的运行时版本必须与申报版本一致
+  category: functional
+  cmd: test "$(smc++ version)" = "SMC++ v${PKG_VERSION}"
+  timeout: 60
+
+- name: cli-cite-functional
+  description: smc++ cite 子命令可执行并输出 SMC++ 论文引用信息
+  category: functional
+  cmd: smc++ cite | grep -q "Nature Genetics"
+  timeout: 60
+
+- name: core-extension-functional
+  description: 通过 beta_de_avg_pdf 调用编译后的 C 扩展与 GSL 数值计算验证核心库可用
+  category: functional
+  cmd: python3 -c "import numpy as np; import smcpp._smcpp; import smcpp._estimation_tools as et; r=et.beta_de_avg_pdf(np.array([0.1,0.5,0.9]), np.array([0.2,0.5,0.8]), 0.5); assert r.shape==(3,) and bool(np.all(np.isfinite(r))) and bool(np.all(r>0)); print('smcpp core ok', list(r))"
+  timeout: 120

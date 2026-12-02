@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 gemma 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/gemma-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gemma-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-check
+  description: gemma -h 输出的版本号必须包含申报版本
+  category: smoke
+  cmd: gemma -h 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: compute-kinship-matrix
+  description: 用最小合成 BIMBAM 基因型与表型数据运行 gemma -gk 计算亲缘关系矩阵，并断言输出 20x20 的 cXX.txt 矩阵
+  category: functional
+  cmd: d=$(mktemp -d) && awk 'BEGIN{for(i=0;i<40;i++){printf "snp%d\tA\tG",i;for(j=0;j<20;j++){v=(i*13+j*7)%11;printf "\t%s",(v<4?"0":(v<8?"0.5":"1"))};printf "\n"}}' > "$d/g.txt" && awk 'BEGIN{for(j=1;j<=20;j++)print j%7}' > "$d/p.txt" && gemma -g "$d/g.txt" -p "$d/p.txt" -gk -o k -outdir "$d/out" >/dev/null 2>&1 && test -s "$d/out/k.cXX.txt" && test "$(wc -l < "$d/out/k.cXX.txt")" -eq 20 && awk 'NF!=20{exit 1}' "$d/out/k.cXX.txt"; rc=$?; rm -rf "$d"; exit $rc
+  timeout: 120

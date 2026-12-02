@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bismark 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/bismark-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-command
+  description: bismark CLI 上报的版本号必须包含申报版本
+  category: smoke
+  cmd: bismark --version | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的 bismark 文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bismark-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: genome-preparation
+  description: 对合成的微型参考基因组执行 bisulfite 基因组预处理，断言生成 CT/GA 转换的 Bowtie2 索引
+  category: functional
+  cmd: tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' 0 && python3 -c 'print(">chr1"); print("ACGTACGT"*1000)' > "$tmp/genome.fa" && bismark_genome_preparation --bowtie2 "$tmp" && test -s "$tmp/Bisulfite_Genome/CT_conversion/BS_CT.1.bt2" && test -s "$tmp/Bisulfite_Genome/GA_conversion/BS_GA.1.bt2" && echo bismark-genome-prep-ok
+  timeout: 300

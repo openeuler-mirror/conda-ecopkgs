@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 vue 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/vue-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','vue-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-core-module
+  description: 解析包元数据并校验 Vue.js 编译产物版本与核心 API 完整可用
+  category: functional
+  cmd: python3 -c "import json,os,sys; p=os.environ['CONDA_PREFIX']; v=os.environ['PKG_VERSION']; b=p+'/lib/node_modules/vue'; j=json.load(open(b+'/package.json')); assert j['name']=='vue' and j['version']==v, str(j); m=b+'/'+j['main']; assert os.path.isfile(m), 'entry missing '+m; full=open(b+'/dist/vue.js').read(); mini=open(b+'/dist/vue.min.js').read(); assert v in full and v in mini, 'version marker missing'; assert 0 < len(mini) < len(full), 'build size anomaly'; missing=[a for a in ('Vue.extend','Vue.mixin','Vue.use','Vue.nextTick','Vue.set','Vue.delete','Vue.observable','Vue.compile') if a not in full]; sys.exit('missing api '+','.join(missing)) if missing else None; print('vue',v,'core library ok')"
+  timeout: 120

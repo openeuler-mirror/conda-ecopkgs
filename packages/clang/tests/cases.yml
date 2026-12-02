@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 clang 版本对应的 conda 元数据必须存在
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/clang-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: clang-dumpversion
+  description: clang -dumpversion 上报的版本号必须等于申报版本 PKG_VERSION
+  category: smoke
+  cmd: test "$(clang -dumpversion)" = "${PKG_VERSION}" && echo "clang ${PKG_VERSION} ok"
+  timeout: 60
+- name: compile-and-run-c
+  description: 用 clang 编译并运行一个不含 libc 头文件的 C 程序，断言其退出码等于 0..19 求和结果
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap "rm -rf $d" EXIT && printf "int main(void){int r=0;for(int i=0;i<20;i++)r+=i;return r;}" > "$d/t.c" && clang "$d/t.c" -o "$d/t" && "$d/t"; rc=$?; [ "$rc" = "190" ] && echo clang-compile-run-ok'
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的 clang 包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','clang-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120

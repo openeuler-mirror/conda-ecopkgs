@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-cli
+  description: phylophlan 命令行报告的版本必须等于申报版本
+  category: functional
+  cmd: "phylophlan --version | grep -q \"PhyloPhlAn version ${PKG_VERSION}\""
+  timeout: 60
+- name: python-version
+  description: Python 模块 phylophlan 报告的版本必须等于申报版本
+  category: functional
+  cmd: "python3 -c \"import phylophlan,os; v=phylophlan.__version__; assert v==os.environ['PKG_VERSION'], (v,os.environ['PKG_VERSION']); print('phylophlan version', v)\""
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: "python3 -c \"import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','phylophlan-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)\""
+  timeout: 120
+- name: write-config-file
+  description: 通过 phylophlan_write_config_file 生成配置文件并校验必要配置节完整存在
+  category: functional
+  cmd: "t=$(mktemp -d); phylophlan_write_config_file -o $t/test.cfg -d a --db_aa diamond --map_aa diamond --msa muscle --tree1 iqtree --overwrite >/dev/null 2>&1 && python3 -c \"import configparser; c=configparser.ConfigParser(); c.read('$t/test.cfg'); s=c.sections(); assert 'db_aa' in s and 'map_aa' in s and 'msa' in s and 'tree1' in s, s; print('config sections', s)\"; r=$?; rm -rf $t; exit $r"
+  timeout: 120

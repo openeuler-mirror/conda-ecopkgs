@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 fftw 版本必须等于申报的 PKG_VERSION
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/fftw-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','fftw-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: fftw-dft-functional
+  description: 通过 ctypes 加载 libfftw3 并真实执行一维复数 DFT，验证变换结果正确
+  category: functional
+  cmd: python3 -c "import ctypes,os; p=os.environ['CONDA_PREFIX']; f=ctypes.CDLL(os.path.join(p,'lib','libfftw3.so')); f.fftw_malloc.restype=ctypes.c_void_p; f.fftw_malloc.argtypes=[ctypes.c_size_t]; f.fftw_free.argtypes=[ctypes.c_void_p]; f.fftw_plan_dft_1d.restype=ctypes.c_void_p; f.fftw_plan_dft_1d.argtypes=[ctypes.c_int,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_int,ctypes.c_uint]; f.fftw_execute.argtypes=[ctypes.c_void_p]; f.fftw_destroy_plan.argtypes=[ctypes.c_void_p]; N=4; sz=N*ctypes.sizeof(ctypes.c_double)*2; inp=f.fftw_malloc(sz); out=f.fftw_malloc(sz); ctypes.memset(inp,0,sz); ctypes.memset(out,0,sz); a=ctypes.cast(inp,ctypes.POINTER(ctypes.c_double)); a[0]=1.0; plan=f.fftw_plan_dft_1d(N,inp,out,-1,64); assert plan,'plan failed'; f.fftw_execute(plan); b=ctypes.cast(out,ctypes.POINTER(ctypes.c_double)); ok=all(abs(b[i]-(1.0 if i%2==0 else 0.0))<1e-9 for i in range(N*2)); f.fftw_destroy_plan(plan); f.fftw_free(inp); f.fftw_free(out); assert ok,'dft result mismatch'; print('fftw dft functional OK')"
+  timeout: 120

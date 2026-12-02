@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 libfuse 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/libfuse-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libfuse-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: fuse-pkgversion
+  description: 通过 ctypes 加载 libfuse3 并断言 fuse_pkgversion() 与申报版本一致
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=os.path.join(p,'lib','libfuse3.so'); so=so if os.path.lexists(so) else sorted(glob.glob(os.path.join(p,'lib','libfuse3.so*')))[0]; f=ctypes.CDLL(so); f.fuse_pkgversion.restype=ctypes.c_char_p; v=f.fuse_pkgversion().decode(); assert v==os.environ['PKG_VERSION'], 'version mismatch %r != %r' % (v, os.environ['PKG_VERSION']); print('ok libfuse pkgversion='+v)"
+  timeout: 60
+- name: fuse-version-consistent
+  description: fuse_version() 返回的整数版本编码必须与申报版本的主次版本一致
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=os.path.join(p,'lib','libfuse3.so'); so=so if os.path.lexists(so) else sorted(glob.glob(os.path.join(p,'lib','libfuse3.so*')))[0]; f=ctypes.CDLL(so); f.fuse_version.restype=ctypes.c_int; v=f.fuse_version(); maj,mn=[int(x) for x in os.environ['PKG_VERSION'].split('.')[:2]]; assert v==maj*100+mn, 'version int %d != %d' % (v, maj*100+mn); print('ok fuse_version=%d' % v)"
+  timeout: 60

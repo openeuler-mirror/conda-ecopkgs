@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 gmp 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/gmp-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: gmp-library-version
+  description: 运行时库 __gmp_version 上报的版本号必须等于申报版本
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; lib=ctypes.CDLL(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libgmp.so*'))[0]); v=ctypes.c_char_p.in_dll(lib,'__gmp_version').value.decode(); sys.exit(0 if v==os.environ['PKG_VERSION'] else print('gmp version mismatch='+v+' != '+os.environ['PKG_VERSION']) or 1)"
+  timeout: 60
+- name: gmp-bignum-compute
+  description: 调用 GMP C API 计算 2**1000 并校验精确十进制结果
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,sys; lib=ctypes.CDLL(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libgmp.so*'))[0]); z=ctypes.create_string_buffer(16); lib.__gmpz_init.argtypes=[ctypes.c_void_p]; lib.__gmpz_clear.argtypes=[ctypes.c_void_p]; lib.__gmpz_ui_pow_ui.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_ulong]; lib.__gmpz_get_str.argtypes=[ctypes.c_char_p,ctypes.c_int,ctypes.c_void_p]; lib.__gmpz_get_str.restype=ctypes.c_char_p; lib.__gmpz_init(ctypes.byref(z)); lib.__gmpz_ui_pow_ui(ctypes.byref(z),2,1000); buf=ctypes.create_string_buffer(512); lib.__gmpz_get_str(buf,10,ctypes.byref(z)); got=buf.value.decode(); lib.__gmpz_clear(ctypes.byref(z)); exp='10715086071862673209484250490600018105614048117055336074437503883703510511249361224931983788156958581275946729175531468251871452856923140435984577574698574803934567774824230985421074605062371141877954182153046474983581941267398767559165543946077062914571196477686542167660429831652624386837205668069376'; sys.exit(0 if got==exp else print('gmp 2**1000 mismatch') or 1)"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gmp-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120

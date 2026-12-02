@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 yambo 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/yambo-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-output
+  description: yambo 可执行并输出包含申报版本号的版本信息
+  category: functional
+  cmd: yambo --version 2>&1 | grep -qF "${PKG_VERSION}"
+  timeout: 60
+- name: build-config
+  description: yambo 运行时报告的构建配置必须包含 MPI 与 HDF5 等关键科学计算库
+  category: functional
+  cmd: out=$(yambo --version 2>&1); echo "$out" | grep -qF "MPI" && echo "$out" | grep -qF "HDF5"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','yambo-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120

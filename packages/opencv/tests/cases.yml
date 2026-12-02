@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 opencv 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/opencv-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: libopencv-integrity
+  description: conda 元数据登记的 libopencv 包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libopencv-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: opencv-version-cli
+  description: opencv_version 命令输出的版本号必须等于申报版本
+  category: smoke
+  cmd: test "$(opencv_version)" = "${PKG_VERSION}" && echo "opencv_version ${PKG_VERSION}"
+  timeout: 60
+- name: python-cv2-functional
+  description: 导入 cv2 断言版本一致，并用 GaussianBlur 与 PNG 编解码往返验证图像处理功能可用
+  category: functional
+  cmd: python3 -c "import os,numpy,cv2; v=os.environ['PKG_VERSION']; assert cv2.__version__==v,(cv2.__version__,v); img=numpy.zeros((120,120,3),dtype=numpy.uint8); img[40:80,40:80]=255; blur=cv2.GaussianBlur(img,(5,5),0); assert blur.shape==img.shape and blur.dtype==numpy.uint8; ok,buf=cv2.imencode('.png',img); assert ok and len(buf)>0; dec=cv2.imdecode(buf,cv2.IMREAD_COLOR); assert dec is not None and dec.shape==img.shape; print('opencv',v,'gaussian-blur+png-roundtrip ok')"
+  timeout: 180
