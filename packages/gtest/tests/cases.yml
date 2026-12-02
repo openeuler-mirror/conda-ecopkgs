@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 gtest 包版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/gtest-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','gtest-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: shared-library-runtime
+  description: 加载 gtest/gmock 共享库并调用 InitGoogleTest 与 UnitTest 单例，验证运行时可用
+  category: functional
+  cmd: python3 -c "import ctypes,os; p=os.environ['CONDA_PREFIX']; g=ctypes.CDLL(os.path.join(p,'lib','libgtest.so')); m=ctypes.CDLL(os.path.join(p,'lib','libgmock.so')); fn=getattr(g,'_ZN7testing14InitGoogleTestEPiPPc'); fn.argtypes=[ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_char_p)]; fn.restype=None; a=ctypes.c_int(0); fn(ctypes.byref(a),None); gi=getattr(g,'_ZN7testing8UnitTest11GetInstanceEv'); gi.restype=ctypes.c_void_p; assert gi(); print('gtest/gmock shared libraries loaded; InitGoogleTest() executed; UnitTest singleton resolved'); print('ok')"
+  timeout: 120
+- name: header-api-check
+  description: 递归扫描已安装的 gtest/gmock 全部头文件并校验公共 API 符号完整(MOCK_METHOD 定义于 gmock-function-mocker.h 而非 gmock.h)
+  category: functional
+  cmd: python3 -c "import os,sys; p=os.environ['CONDA_PREFIX']; inc=os.path.join(p,'include'); gt=os.path.join(inc,'gtest'); gm=os.path.join(inc,'gmock'); assert os.path.isdir(gt),'gtest header directory missing'; files=[os.path.join(r,f) for base in [gt,gm] if os.path.isdir(base) for r,d,fs in os.walk(base) for f in fs if f.endswith('.h')]; assert files,'no gtest/gmock headers found'; text=''.join(open(x,encoding='utf-8',errors='replace').read() for x in files); api=['class Test','InitGoogleTest','RUN_ALL_TESTS','EXPECT_EQ','ASSERT_TRUE','TEST_F']; has_gmock=os.path.isdir(gm); api+=['MOCK_METHOD'] if has_gmock else []; missing=[a for a in api if a not in text]; print('scanned',len(files),'headers; gmock present:',has_gmock,'; missing API tokens',missing); sys.exit(1 if missing else 0)"
+  timeout: 120
