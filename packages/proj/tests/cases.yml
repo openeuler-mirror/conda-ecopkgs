@@ -1,0 +1,30 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装 proj 的 conda 元数据版本必须等于申报的 PKG_VERSION
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/proj-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的 proj 包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','proj-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: crs-transform
+  description: cs2cs 将 EPSG:4326 经纬度真实投影到 EPSG:3857 并断言东向 222638.98、北向 6274861.39。EPSG:4326 权威轴序为纬度在前，输入须为 "49 2"（lat=49 lon=2）；原输入 "2 49" 被解释为 lat=2 lon=49 导致东向为 5454655.05 而静默失败
+  category: functional
+  cmd: |
+    out=$(echo "49 2" | cs2cs EPSG:4326 +to EPSG:3857)
+    rc=$?
+    if [ $rc -eq 0 ]; then
+      printf '%s\n' "$out" | grep -q "222638.98" && printf '%s\n' "$out" | grep -q "6274861.39"
+      rc=$?
+    fi
+    if [ $rc -ne 0 ]; then echo "crs-transform failed rc=$rc; cs2cs output: $out"; fi
+    exit $rc
+  timeout: 120
+- name: crs-info
+  description: projinfo 从 proj.db 解析 EPSG:4326 并断言输出 WGS 84 地理坐标系定义
+  category: functional
+  cmd: projinfo EPSG:4326 | grep -q "WGS 84"
+  timeout: 120
