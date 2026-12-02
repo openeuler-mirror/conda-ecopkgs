@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 delft3d4 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/delft3d4-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','delft3d4-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: d-hydro-version-banner
+  description: 启动 d_hydro 水动力求解器并断言其打印 Deltares D_HYDRO 版本横幅
+  category: functional
+  cmd: d_hydro -v 2>&1 | grep -q "Deltares, D_HYDRO Version"
+  timeout: 60
+- name: esm-context-create
+  description: 用 esm_create 真实初始化 ESM 并分配共享内存上下文，断言其报告 Context ID
+  category: functional
+  cmd: esm_create 2>&1 | grep -q "Context ID is"
+  timeout: 60
