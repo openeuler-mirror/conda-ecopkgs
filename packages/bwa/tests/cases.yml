@@ -1,0 +1,19 @@
+# generated-by: auto-upgrade
+cases:
+- name: version-check
+  description: Verify bwa reports the installed package version
+  category: smoke
+  cmd: 'bwa 2>&1 | grep -q "Version: ${PKG_VERSION}"'
+  timeout: 30
+
+- name: index-fasta
+  description: Index a small FASTA reference with bwa index and verify all index files are produced
+  category: functional
+  cmd: 'ref=$(mktemp) && printf ">ref\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n" > "$ref" && bwa index "$ref" 2>/dev/null && test -f "$ref.bwt" && test -f "$ref.pac" && test -f "$ref.ann" && test -f "$ref.amb" && test -f "$ref.sa" && rm -f "$ref" "$ref.bwt" "$ref.pac" "$ref.ann" "$ref.amb" "$ref.sa"'
+  timeout: 120
+
+- name: mem-align
+  description: Map a short read against the indexed reference with bwa mem and assert an alignment is emitted
+  category: functional
+  cmd: 'ref=$(mktemp) && r1=$(mktemp) && printf ">ref\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n" > "$ref" && bwa index "$ref" 2>/dev/null && printf "@r1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n+\nIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII\n" > "$r1" && bwa mem "$ref" "$r1" 2>/dev/null | grep -q "^r1" && rm -f "$ref" "$ref.bwt" "$ref.pac" "$ref.ann" "$ref.amb" "$ref.sa" "$r1"'
+  timeout: 120
