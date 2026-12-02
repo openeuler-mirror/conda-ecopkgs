@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 taskflow 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/taskflow-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: compile-and-run-taskflow
+  description: 编译并运行使用 tf::Executor 与 tf::Taskflow 的 C++ 程序，执行有依赖关系的任务并断言 tf::version() 与结果正确
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && { command -v g++ >/dev/null 2>&1 || conda install -y --quiet -c conda-forge gxx; } && CXX="$(command -v g++ || ls "$CONDA_PREFIX"/bin/*-g++ 2>/dev/null | head -1)" && [ -n "$CXX" ] && printf '%s\n' '#include <taskflow/taskflow.hpp>' '#include <cstdlib>' '#include <iostream>' '#include <string>' 'int main(){' '  const char* e=std::getenv("PKG_VERSION");' '  if(!e) return 2;' '  if(std::string(tf::version())!=e){ std::cout<<"version mismatch got="<<tf::version()<<" expected="<<e<<"\n"; return 3; }' '  tf::Executor executor;' '  tf::Taskflow taskflow;' '  int a=0,b=0,c=0;' '  auto [A,B,C]=taskflow.emplace([&](){a=2;},[&](){b=3;},[&](){c=a+b;});' '  A.precede(C); B.precede(C);' '  executor.run(taskflow).wait();' '  if(c!=5){ std::cout<<"wrong result c="<<c<<"\n"; return 1; }' '  std::cout<<"ok taskflow="<<tf::version()<<" result="<<c<<"\n";' '  return 0;' '}' > "$d/t.cpp" && "$CXX" -B"$CONDA_PREFIX"/bin -std=c++20 -pthread -I"$CONDA_PREFIX/include" "$d/t.cpp" -o "$d/t" -L"$CONDA_PREFIX/lib" -Wl,-rpath,"$CONDA_PREFIX/lib" && "$d/t"
+  timeout: 600
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','taskflow-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
