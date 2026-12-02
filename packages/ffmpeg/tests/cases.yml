@@ -1,0 +1,45 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 ffmpeg 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/ffmpeg-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: ffmpeg-version
+  description: ffmpeg 报告的版本号(上游构建省略末尾 .0，如 9.1)规范化后必须与申报版本一致
+  category: functional
+  cmd: |
+    python3 - <<'PY'
+    import os, re, subprocess
+    pv = os.environ['PKG_VERSION']
+    r = subprocess.run(['ffmpeg', '-version'], capture_output=True, text=True)
+    out = (r.stdout or '') + (r.stderr or '')
+    line = out.splitlines()[0] if out.strip() else ''
+    print('ffmpeg -version rc=%d first line: %s' % (r.returncode, line))
+    m = re.match(r'^ffmpeg version (\S+)', line)
+    if r.returncode != 0 or not m:
+        print('FAIL: cannot get version, output tail:')
+        print(out[-2000:])
+        raise SystemExit(1)
+    rep = m.group(1)
+    def norm(s):
+        if s.startswith('n'):
+            s = s[1:]
+        return re.sub(r'(\.0)+$', '', s)
+    print('reported=[%s] normalized=[%s] PKG_VERSION=[%s] normalized=[%s]' % (rep, norm(rep), pv, norm(pv)))
+    if norm(rep) != norm(pv):
+        print('FAIL: version mismatch')
+        raise SystemExit(1)
+    print('ffmpeg version consistent')
+    PY
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','ffmpeg-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: ffmpeg-transcode
+  description: 使用 lavfi 生成测试音视频并转码为 ffv1/matroska 后校验输出非空
+  category: functional
+  cmd: d=$(mktemp -d); trap 'rm -rf $d' EXIT; ffmpeg -y -v error -f lavfi -i testsrc=duration=1:size=64x64:rate=10 -f lavfi -i sine=frequency=1000:duration=1 -c:v ffv1 -c:a pcm_s16le "$d/out.mkv" && test -s "$d/out.mkv" && ffprobe -v error -show_entries format=format_name -of csv=p=0 "$d/out.mkv" | grep -q matroska
+  timeout: 120
