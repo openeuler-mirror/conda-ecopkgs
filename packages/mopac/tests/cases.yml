@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: mopac --version 报告的版本号必须等于申报版本 PKG_VERSION
+  category: smoke
+  cmd: mopac --version 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','mopac-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: scf-single-point
+  description: 用水分子运行 PM7 单点计算并断言输出包含最终生成热与正常结束标记
+  category: functional
+  cmd: t=$(mktemp -d) && printf "1SCF\n3\nwater single-point\nH -0.02110 -0.00200  0.00000\nO  0.83450  0.45190  0.00000\nH  1.47690 -0.27300  0.00000\n" > "$t/smoke.mop" && mopac "$t/smoke.mop" >/dev/null 2>&1 && test -s "$t/smoke.out" && grep -q "FINAL HEAT OF FORMATION" "$t/smoke.out" && grep -q "JOB ENDED NORMALLY" "$t/smoke.out"; rc=$?; rm -rf "$t"; exit $rc
+  timeout: 120
