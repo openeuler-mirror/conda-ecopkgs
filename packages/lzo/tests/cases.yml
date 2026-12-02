@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 lzo 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/lzo-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','lzo-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: native-version
+  description: 通过 ctypes 调用 liblzo2 的真实初始化入口 __lzo_init_v2(lzo_init 是 C 宏)并校验运行库版本等于申报版本
+  category: functional
+  cmd: python3 -c "import ctypes as c,glob,os; p=os.environ['CONDA_PREFIX']; cands=[x for x in sorted(glob.glob(os.path.join(p,'lib','liblzo2.so*'))) if os.path.isfile(x)]; assert cands,'liblzo2 not found'; els=[x for x in cands if open(x,'rb').read(4)==b'\x7fELF']; lib=next((l for so in els for l in [c.CDLL(so)] if hasattr(l,'__lzo_init_v2') and hasattr(l,'lzo_version_string')),None); assert lib is not None,'no liblzo2 exporting __lzo_init_v2 (lzo_init is a C macro)'; lib.lzo_version.restype=c.c_uint; vp=c.sizeof(c.c_void_p); lib.__lzo_init_v2.restype=c.c_int; lib.__lzo_init_v2.argtypes=[c.c_uint]+[c.c_int]*9; rc=lib.__lzo_init_v2(lib.lzo_version(),c.sizeof(c.c_short),c.sizeof(c.c_int),c.sizeof(c.c_long),c.sizeof(c.c_uint32),c.sizeof(c.c_size_t),vp,vp,vp,6*vp); assert rc==0,'lzo_init failed rc=%d'%rc; lib.lzo_version_string.restype=c.c_char_p; v=lib.lzo_version_string().decode(); assert v==os.environ['PKG_VERSION'],(v,os.environ['PKG_VERSION']); print('lzo version',v)"
+  timeout: 60
+- name: compress-decompress-roundtrip
+  description: 用 ctypes 调用 liblzo2 完成 lzo1x 压缩与解压往返并校验数据一致
+  category: functional
+  cmd: python3 -c "import ctypes as c,glob,os; p=os.environ['CONDA_PREFIX']; cands=[x for x in sorted(glob.glob(os.path.join(p,'lib','liblzo2.so*'))) if os.path.isfile(x)]; assert cands,'liblzo2 not found'; els=[x for x in cands if open(x,'rb').read(4)==b'\x7fELF']; lib=next((l for so in els for l in [c.CDLL(so)] if hasattr(l,'lzo1x_1_compress') and hasattr(l,'lzo1x_decompress')),None); assert lib is not None,'no liblzo2 exporting lzo1x compress/decompress'; vp=c.sizeof(c.c_void_p); lib.__lzo_init_v2.restype=c.c_int; lib.__lzo_init_v2.argtypes=[c.c_uint]+[c.c_int]*9; lib.lzo_version.restype=c.c_uint; rc=lib.__lzo_init_v2(lib.lzo_version(),c.sizeof(c.c_short),c.sizeof(c.c_int),c.sizeof(c.c_long),c.sizeof(c.c_uint32),c.sizeof(c.c_size_t),vp,vp,vp,6*vp); assert rc==0,'lzo_init failed rc=%d'%rc; src=(b'openEuler conda lzo roundtrip payload 0123456789 '*80); n=len(src); sb=c.create_string_buffer(src,n); dmax=n+n//16+64+3; db=c.create_string_buffer(dmax); dl=c.c_size_t(dmax); wm=c.create_string_buffer(16384*c.sizeof(c.c_void_p)); lib.lzo1x_1_compress.argtypes=[c.c_char_p,c.c_size_t,c.c_char_p,c.POINTER(c.c_size_t),c.c_void_p]; lib.lzo1x_1_compress.restype=c.c_int; assert lib.lzo1x_1_compress(sb,n,db,c.byref(dl),wm)==0,'compress failed'; comp=db.raw[:dl.value]; ob=c.create_string_buffer(n); ol=c.c_size_t(n); lib.lzo1x_decompress.argtypes=[c.c_char_p,c.c_size_t,c.c_char_p,c.POINTER(c.c_size_t),c.c_void_p]; lib.lzo1x_decompress.restype=c.c_int; assert lib.lzo1x_decompress(comp,dl.value,ob,c.byref(ol),None)==0,'decompress failed'; assert ol.value==n and ob.raw[:n]==src,'roundtrip mismatch'; print('lzo roundtrip ok (%d -> %d bytes)'%(n,dl.value))"
+  timeout: 120
