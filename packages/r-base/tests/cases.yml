@@ -23,5 +23,5 @@ cases:
 - name: functional-statistical
   description: 通过 mean、sd 与矩阵乘法验证 R 统计计算能力
   category: functional
-  cmd: Rscript -e 'x <- 1:10; stopifnot(mean(x) == 5.5, round(sd(x), 6) == 3.02765, all((x %*% t(x))[1,1] == 385)); cat("stats ok")' | grep -q "stats ok"
+  cmd: Rscript -e 'x <- 1:10; stopifnot(mean(x) == 5.5, round(sd(x), 6) == 3.02765, all((t(x) %*% x)[1,1] == sum(x^2))); cat("stats ok")' | grep -q "stats ok"
   timeout: 120
