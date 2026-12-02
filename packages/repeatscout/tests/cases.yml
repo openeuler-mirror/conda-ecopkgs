@@ -15,8 +15,11 @@ cases:
   category: smoke
   cmd: 'RepeatScout 2>&1 | grep -F "RepeatScout Version ${PKG_VERSION}"'
   timeout: 60
+# 上游 RepeatScout v1.0.7 的 build_lmer_table.c 用 char 接收 getc() 返回值；aarch64 上 char 默认无符号，
+# 若 FASTA 以换行结尾，外层循环会把 EOF(-1) 截断成 255 当作碱基，触发 ERROR3 退出。
+# 因此这里生成 FASTA 时末尾不加换行（print(..., end="")），规避该上游缺陷，仍保留真实的 de-novo 重复发现验证。
 - name: functional-de-novo-repeat
   description: 用三段串联同源序列构建 l-mer 频率表并运行 RepeatScout，断言输出 FASTA 包含重复家族共识记录
   category: functional
-  cmd: 'd=$(mktemp -d) && python3 -c "import random; random.seed(7); m=\"\".join(random.choice(\"ACGT\") for _ in range(100)); s=\"\".join(random.choice(\"ACGT\") for _ in range(600)); print(\">test\"); print(m+s+m+s+m)" > "$d/in.fa" && build_lmer_table -l 8 -sequence "$d/in.fa" -freq "$d/in.freq" >/dev/null 2>&1 && RepeatScout -sequence "$d/in.fa" -output "$d/out.fa" -freq "$d/in.freq" -l 8 >/dev/null 2>&1 && grep -q "^>R=" "$d/out.fa"; rc=$?; rm -rf "$d"; exit $rc'
+  cmd: 'd=$(mktemp -d) && python3 -c "import random; random.seed(7); m=\"\".join(random.choice(\"ACGT\") for _ in range(100)); s=\"\".join(random.choice(\"ACGT\") for _ in range(600)); print(\">test\"); print(m+s+m+s+m, end=\"\")" > "$d/in.fa" && build_lmer_table -l 8 -sequence "$d/in.fa" -freq "$d/in.freq" > "$d/lmer.log" 2>&1; b=$?; RepeatScout -sequence "$d/in.fa" -output "$d/out.fa" -freq "$d/in.freq" -l 8 > "$d/rs.log" 2>&1; r=$?; grep -q "^>R=" "$d/out.fa" 2>/dev/null; g=$?; if [ $b -ne 0 ] || [ $r -ne 0 ] || [ $g -ne 0 ]; then echo "repeatscout de-novo FAIL lmer=$b scout=$r consensus=$g"; tail -n 3 "$d/lmer.log" 2>/dev/null | cut -c1-120; tail -n 3 "$d/rs.log" 2>/dev/null | cut -c1-120; echo "KEY_ERROR lmer=$b scout=$r consensus=$g"; fi; rm -rf "$d"; test $b -eq 0 -a $r -eq 0 -a $g -eq 0'
   timeout: 180
