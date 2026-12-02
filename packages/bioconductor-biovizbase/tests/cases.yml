@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bioconductor-biovizbase 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bioconductor-biovizbase-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioconductor-biovizbase-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: flatgrl-flatten-genomic-ranges
+  description: 加载 biovizBase，用带元数据的 GRangesList 调用 flatGrl 展平为 GRanges，断言区间总数、grl_name 分组列与元数据列
+  category: functional
+  cmd: Rscript -e 'library(biovizBase); library(GenomicRanges); gr1 <- GRanges("chr1", IRanges(1:10, width=5)); gr2 <- GRanges("chr2", IRanges(1:10, width=5)); obj <- GRangesList(gr1=gr1, gr2=gr2); values(obj) <- data.frame(a=1:2, b=letters[1:2]); res <- flatGrl(obj); stopifnot(is(res, "GRanges"), length(res) == 20); stopifnot(!is.null(res$grl_name), length(unique(as.character(res$grl_name))) == 2); stopifnot(!is.null(res$a), !is.null(res$b)); cat("biovizBase flatGrl functional ok\n")'
+  timeout: 300
