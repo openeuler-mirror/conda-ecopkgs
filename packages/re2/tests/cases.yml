@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 re2 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/re2-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的 re2 包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','re2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: compile-and-run
+  description: 编译并运行使用 RE2 正则匹配（FullMatch/PartialMatch/无效模式）的 C++ 程序，校验库真实可用
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && { command -v g++ >/dev/null 2>&1 || conda install -y --quiet -c conda-forge gxx; } && CXX="$(command -v g++ || ls "$CONDA_PREFIX"/bin/*-g++ 2>/dev/null | head -1)" && [ -n "$CXX" ] && printf '%s\n' '#include <re2/re2.h>' '#include <iostream>' '#include <string>' 'int main(){' '  RE2 digits(R"(^([0-9]+)$)");' '  std::string d;' '  if(!RE2::FullMatch("20251105", digits, &d)) return 1;' '  if(d!="20251105") return 2;' '  RE2 kv(R"(^([a-z]+)=([0-9]+)$)");' '  std::string k,v;' '  if(!RE2::FullMatch("answer=42", kv, &k, &v)) return 3;' '  if(k!="answer"||v!="42") return 4;' '  if(RE2::FullMatch("not a number", digits)) return 5;' '  if(!RE2::PartialMatch("xx 99 yy", R"(([0-9]+))", &d)) return 6;' '  if(d!="99") return 7;' '  RE2 bad("(");' '  if(bad.ok()) return 8;' '  std::cout<<"re2 ok digits="<<d<<" key="<<k<<" val="<<v<<"\n";' '  return 0;' '}' > "$d/t.cpp" && "$CXX" -B"$CONDA_PREFIX"/bin -std=c++17 -I"$CONDA_PREFIX/include" -L"$CONDA_PREFIX/lib" "$d/t.cpp" -o "$d/t" -lre2 -Wl,-rpath,"$CONDA_PREFIX/lib" -Wl,-rpath-link,"$CONDA_PREFIX/lib" && LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$d/t"
+  timeout: 600
