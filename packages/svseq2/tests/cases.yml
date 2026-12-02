@@ -16,7 +16,115 @@ cases:
   cmd: SVseq2_2 --help 2>&1 | grep -qi svseq2
   timeout: 60
 - name: svseq2-call-deletions
-  description: 用合成的参考基因组与最小 BAM 运行 SVseq2_2 缺失检测并断言生成结果文件
+  description: 用纯 Python 标准库合成 2000bp 参考与携带 200bp 缺失的 100bp 双端 reads，生成合法 BAM+BAI（含跨断点软剪切读段；注意 -b 直接接 BAM 路径而非列表文件，且旧版 samtools 要求未压缩 BAI），运行 SVseq2_2 缺失检测并断言调用出约 200bp 的缺失区间
   category: functional
-  cmd: 'd=$(mktemp -d) && printf ">chr1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n" > "$d/ref.fa" && printf "%s" "H4sIBAAAAAAA/wYAQkMCAEAAc3L0ZRRiYGBwCA7kDPazSs4oMuT08bOyMOBiBIqyAjFIiCEAyAAApg2y/CsAAAAfiwgEAAAAAAD/BgBCQwIAOQBLZkAAZhsGBkYgrQHE/6EAJF5kyNDAxMAg5IEJ5YgEAFxv7utnAAAAH4sIBAAAAAAA/wYAQkMCADwAS2aAAFYgZrZhYGAE0hpA/B8KQHJFRgwNTAwMQh6YUI5IAAAgmU8VZwAAAB+LCAQAAAAAAP8GAEJDAgAbAAMAAAAAAAAAAAA=" | base64 -d > "$d/in.bam" && printf "%s\n" "$d/in.bam" > "$d/b.list" && SVseq2_2 -r "$d/ref.fa" -b "$d/b.list" -c chr1 --o "$d/out.txt" && test -f "$d/out.txt"; rc=$?; rm -rf "$d"; exit $rc'
+  cmd: |
+    python3 - <<'PYEOF'
+    import os, random, shutil, struct, subprocess, tempfile, zlib
+    REF_LEN, DEL_START, DEL_END, READ_LEN, FRAG_LEN = 2000, 1000, 1200, 100, 300
+    random.seed(7)
+    REF = ''.join(random.choice('ACGT') for _ in range(REF_LEN))
+    SAMPLE = REF[:DEL_START] + REF[DEL_END:]
+    COMP = str.maketrans('ACGT', 'TGCA')
+    def rc(s): return s.translate(COMP)[::-1]
+    def reg2bin(beg, end):
+        end -= 1
+        if beg >> 14 == end >> 14: return 4681 + (beg >> 14)
+        if beg >> 17 == end >> 17: return 585 + (beg >> 17)
+        if beg >> 20 == end >> 20: return 73 + (beg >> 20)
+        if beg >> 23 == end >> 23: return 9 + (beg >> 23)
+        if beg >> 26 == end >> 26: return 1 + (beg >> 26)
+        return 0
+    def bgzf_block(data):
+        co = zlib.compressobj(6, zlib.DEFLATED, -15)
+        cd = co.compress(data) + co.flush()
+        bsize = 18 + len(cd) + 8
+        hdr = struct.pack('<BBBBIBBH', 31, 139, 8, 4, 0, 0, 255, 6)
+        hdr += b'BC' + struct.pack('<H', 2) + struct.pack('<H', bsize - 1)
+        return hdr + cd + struct.pack('<II', zlib.crc32(data) & 0xffffffff, len(data))
+    BGZF_EOF = bytes.fromhex('1f8b08040000000000ff0600424302001b0003000000000000000000')
+    SEQCODE = {'=': 0, 'A': 1, 'C': 2, 'G': 4, 'T': 8, 'N': 15}
+    def encode_seq(seq):
+        out = bytearray()
+        for i in range(0, len(seq), 2):
+            a = SEQCODE.get(seq[i], 4)
+            b = SEQCODE.get(seq[i + 1], 4) if i + 1 < len(seq) else 0
+            out.append((a << 4) | b)
+        return bytes(out)
+    def aln_record(pos, name, flag, seq, next_pos, tlen, cigar_ops=None):
+        rn = name.encode() + b'\0'
+        if cigar_ops is None: cigar_ops = [(READ_LEN, 0)]
+        cigar = b''.join(struct.pack('<I', (n << 4) | op) for n, op in cigar_ops)
+        span = sum(n for n, op in cigar_ops if op in (0, 2, 3, 7, 8))
+        body = struct.pack('<iiBBHHHiiii', 0, pos, len(rn), 60, reg2bin(pos, pos + span),
+                           len(cigar_ops), flag, len(seq), 0, next_pos, tlen)
+        body += rn + cigar + encode_seq(seq) + bytes([40] * len(seq))
+        body += b'NMi' + struct.pack('<i', 0)
+        return struct.pack('<i', len(body)) + body
+    recs = []
+    n_frag = 240
+    for i in range(n_frag):
+        sstart = int(i * (len(SAMPLE) - FRAG_LEN) / (n_frag - 1))
+        send = sstart + FRAG_LEN
+        r1 = SAMPLE[sstart:sstart + READ_LEN]
+        r2 = rc(SAMPLE[send - READ_LEN:send])
+        r1_ref = sstart if sstart < DEL_START else sstart + (DEL_END - DEL_START)
+        r2s = send - READ_LEN
+        r2_ref = r2s if r2s < DEL_START else r2s + (DEL_END - DEL_START)
+        name = 'frag%d' % i
+        if sstart < DEL_START < sstart + READ_LEN:
+            left = DEL_START - sstart
+            tlen = (r2_ref + READ_LEN) - DEL_END
+            recs.append((DEL_END, aln_record(DEL_END, name, 99, r1, r2_ref, tlen,
+                                             [(left, 4), (READ_LEN - left, 0)])))
+            recs.append((r2_ref, aln_record(r2_ref, name, 147, r2, DEL_END, -tlen)))
+            continue
+        if r2s < DEL_START < send: continue
+        tlen = (r2_ref + READ_LEN) - r1_ref
+        f1, f2 = (99, 147) if tlen <= FRAG_LEN + 50 else (97, 145)
+        recs.append((r1_ref, aln_record(r1_ref, name, f1, r1, r2_ref, tlen)))
+        recs.append((r2_ref, aln_record(r2_ref, name, f2, r2, r1_ref, -tlen)))
+    recs.sort(key=lambda x: x[0])
+    d = tempfile.mkdtemp()
+    try:
+        with open(d + '/ref.fa', 'w') as f:
+            f.write('>chr1\n')
+            for i in range(0, REF_LEN, 60): f.write(REF[i:i + 60] + '\n')
+        ht = '@HD\tVN:1.4\tSO:coordinate\n@SQ\tSN:chr1\tLN:%d\n' % REF_LEN
+        hb = b'BAM\1' + struct.pack('<i', len(ht)) + ht.encode()
+        hb += struct.pack('<i', 1) + struct.pack('<i', 5) + b'chr1\0' + struct.pack('<i', REF_LEN)
+        header_block = bgzf_block(hb)
+        blocks, cur, voffs = [], bytearray(), []
+        file_off = len(header_block)
+        for _, rec in recs:
+            if len(cur) + len(rec) > 60000:
+                blocks.append((bgzf_block(bytes(cur)), voffs))
+                file_off += len(blocks[-1][0])
+                cur, voffs = bytearray(), []
+            voffs.append(((file_off << 16) | len(cur), (file_off << 16) | (len(cur) + len(rec))))
+            cur += rec
+        if cur: blocks.append((bgzf_block(bytes(cur)), voffs))
+        bam = header_block + b''.join(b for b, _ in blocks) + BGZF_EOF
+        open(d + '/in.bam', 'wb').write(bam)
+        first_voff = blocks[0][1][0][0]
+        last_voff = blocks[-1][1][-1][1]
+        bai = b'BAI\1' + struct.pack('<i', 1) + struct.pack('<i', 1)
+        bai += struct.pack('<I', 4681) + struct.pack('<i', 1)
+        bai += struct.pack('<QQ', first_voff, last_voff)
+        bai += struct.pack('<i', 1) + struct.pack('<Q', first_voff) + struct.pack('<Q', 0)
+        open(d + '/in.bam.bai', 'wb').write(bai)
+        p = subprocess.run(['SVseq2_2', '-r', d + '/ref.fa', '-b', d + '/in.bam',
+                            '-c', 'chr1', '--o', d + '/out.txt'],
+                           capture_output=True, text=True, timeout=150)
+        assert p.returncode == 0, 'SVseq2_2 failed: ' + (p.stdout + p.stderr)[-800:]
+        ranges = [l.split() for l in open(d + '/out.txt') if l.startswith('range ')]
+        assert ranges, 'no deletion called: ' + p.stdout[-800:]
+        f = ranges[0]
+        r1, r2, r3, r4 = (int(v) for v in f[2:6])
+        assert f[1] == 'chr1' and r3 - r2 == 200 and 990 <= r1 <= 1010 and 1190 <= r3 <= 1211, \
+            'unexpected deletion range: ' + ' '.join(f)
+        print('svseq2 called 200bp deletion: ' + ' '.join(f[:6]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    PYEOF
   timeout: 180
