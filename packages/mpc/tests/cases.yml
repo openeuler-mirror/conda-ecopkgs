@@ -1,9 +1,9 @@
 # generated-by: auto-upgrade
 cases:
 - name: installed-version
-  description: 调用 libmpc 的 mpc_version 接口，返回的版本必须等于申报版本
+  description: 调用 libmpc 真实导出的 mpc_get_version 接口(mpc_version 并非真实符号)，返回的版本必须等于申报版本
   category: functional
-  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; lib=ctypes.CDLL(sorted(glob.glob(os.path.join(p,'lib','libmpc.so*')))[0]); lib.mpc_version.restype=ctypes.c_char_p; v=lib.mpc_version().decode(); print('mpc version',v,'expected','${PKG_VERSION}'); sys.exit(0 if v=='${PKG_VERSION}' else 1)"
+  cmd: python3 -c "import ctypes,glob,os,sys; p=os.environ['CONDA_PREFIX']; cands=[x for x in sorted(glob.glob(os.path.join(p,'lib','libmpc.so*'))) if os.path.isfile(x)]; assert cands,'libmpc not found'; els=[x for x in cands if open(x,'rb').read(4)==b'\x7fELF']; lib=next((l for so in els for l in [ctypes.CDLL(so)] if hasattr(l,'mpc_get_version')),None); assert lib is not None,'no libmpc exporting mpc_get_version (mpc_version is not a real symbol)'; lib.mpc_get_version.restype=ctypes.c_char_p; v=lib.mpc_get_version().decode(); print('mpc version',v,'expected',os.environ['PKG_VERSION']); sys.exit(0 if v==os.environ['PKG_VERSION'] else 1)"
   timeout: 60
 - name: complex-arithmetic
   description: 通过 libmpc 计算复数乘法 (2+3i)^2 并断言结果等于 -5+12i
