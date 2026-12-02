@@ -21,5 +21,5 @@ cases:
 - name: image-filter-functional
   description: 通过 GaussianSource 生成图像并执行 DiscreteGaussian 滤波验证核心功能
   category: functional
-  cmd: python3 -c "import SimpleITK as sitk,sys; img=sitk.GaussianSource(sitk.sitkFloat32,[64,64]); out=sitk.DiscreteGaussian(img,1.0); arr=sitk.GetArrayFromImage(out); print('array shape',arr.shape); sys.exit(0 if arr.shape==(64,64) else 1)"
+  cmd: python3 -c "import SimpleITK as sitk,sys; img=sitk.GaussianSource(sitk.sitkFloat32,[64,64]); out=sitk.DiscreteGaussian(img,1.0); si=sitk.StatisticsImageFilter(); si.Execute(img); so=sitk.StatisticsImageFilter(); so.Execute(out); print('size',out.GetSize(),'max before',si.GetMaximum(),'max after',so.GetMaximum()); ok=(out.GetSize()==(64,64) and out.GetPixelID()==sitk.sitkFloat32 and 0<so.GetMaximum()<si.GetMaximum()); sys.exit(0 if ok else 1)"
   timeout: 120
