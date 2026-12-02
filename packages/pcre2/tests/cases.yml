@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 pcre2 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/pcre2-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','pcre2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: pcre2-config-version
+  description: pcre2-config 报告的版本号必须等于申报版本
+  category: smoke
+  cmd: test "$(pcre2-config --version)" = "${PKG_VERSION}"
+  timeout: 60
+- name: pcre2grep-match
+  description: 使用 pcre2grep 以 PCRE2 特有的 \d 语法匹配并断言输出结果
+  category: functional
+  cmd: 't=$(mktemp -d); printf "abc123\nxyz456\n" > "$t/in.txt"; pcre2grep -o "\d+" "$t/in.txt" | tr "\n" " " | grep -q "123 456"; r=$?; rm -rf "$t"; exit $r'
+  timeout: 120
+- name: libpcre2-compile-match
+  description: 通过 ctypes 调用 libpcre2-8 的真实导出符号(8 位库 API 带 _8 后缀)完成编译、匹配与不匹配判定
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; cands=[x for x in sorted(glob.glob(os.path.join(p,'lib','libpcre2-8.so*'))) if os.path.isfile(x)]; assert cands,'libpcre2-8 not found'; els=[x for x in cands if open(x,'rb').read(4)==b'\x7fELF']; lib=next((l for so in els for l in [ctypes.CDLL(so)] if hasattr(l,'pcre2_compile_8')),None); assert lib is not None,'no libpcre2-8 exporting pcre2_compile_8 (8-bit API is suffixed _8)'; l=lib; l.pcre2_compile_8.restype=ctypes.c_void_p; l.pcre2_compile_8.argtypes=[ctypes.c_char_p,ctypes.c_size_t,ctypes.c_uint32,ctypes.POINTER(ctypes.c_int),ctypes.POINTER(ctypes.c_size_t),ctypes.c_void_p]; err=ctypes.c_int(); off=ctypes.c_size_t(); pat=b'^(\\d{3})-(\\d{4})$'; code=l.pcre2_compile_8(pat,len(pat),0,ctypes.byref(err),ctypes.byref(off),None); assert code,'compile failed err=%d off=%d'%(err.value,off.value); l.pcre2_match_data_create_from_pattern_8.restype=ctypes.c_void_p; l.pcre2_match_data_create_from_pattern_8.argtypes=[ctypes.c_void_p,ctypes.c_void_p]; md=l.pcre2_match_data_create_from_pattern_8(code,None); assert md,'match_data_create failed'; l.pcre2_match_8.restype=ctypes.c_int; l.pcre2_match_8.argtypes=[ctypes.c_void_p,ctypes.c_char_p,ctypes.c_size_t,ctypes.c_size_t,ctypes.c_uint32,ctypes.c_void_p,ctypes.c_void_p]; sub=b'123-4567'; rc=l.pcre2_match_8(code,sub,len(sub),0,0,md,None); assert rc>=0,'match failed rc=%d'%rc; rc2=l.pcre2_match_8(code,b'abc',3,0,0,md,None); assert rc2==-1,'expected NOMATCH got %d'%rc2; l.pcre2_match_data_free_8.argtypes=[ctypes.c_void_p]; l.pcre2_code_free_8.argtypes=[ctypes.c_void_p]; l.pcre2_match_data_free_8(md); l.pcre2_code_free_8(code); print('pcre2 compile/match ok via 8-bit suffixed API')"
+  timeout: 120
