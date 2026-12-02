@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 graphmap 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/graphmap-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','graphmap-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: align-mapped-read
+  description: 用 graphmap2 将一条合成读段比对到合成参考序列并断言 SAM 记录为完整比对（300M、位置 501）；显式使用 -a sggotoh 半全局算法，因该版本默认 anchorgotoh 算法在短合成序列上无法产生有效种子命中
+  category: functional
+  cmd: python3 -c "import os,random,subprocess,tempfile,shutil,sys; d=tempfile.mkdtemp(); random.seed(1); s=''.join(random.choice('ACGT') for _ in range(2000)); open(d+'/ref.fa','w').write('>ref'+chr(10)+s+chr(10)); open(d+'/r.fa','w').write('>r1'+chr(10)+s[500:800]+chr(10)); p=subprocess.run(['graphmap2','align','-a','sggotoh','-t','2','-r',d+'/ref.fa','-d',d+'/r.fa','-o',d+'/out.sam'],capture_output=True,text=True); out=open(d+'/out.sam').read() if os.path.exists(d+'/out.sam') else ''; shutil.rmtree(d,ignore_errors=True); assert p.returncode==0, ('graphmap2 align failed '+p.stderr[-800:]); rec=[l.split(chr(9)) for l in out.splitlines() if l.startswith('r1')]; assert rec and any(len(x)>5 and x[2]=='ref' and x[3]=='501' and x[5]=='300M' for x in rec), 'read r1 not mapped as expected; SAM tail '+out[-500:]; print('graphmap2 align mapped-read ok')"
+  timeout: 300
