@@ -1,9 +1,14 @@
 # generated-by: auto-upgrade
 cases:
 - name: version-report
-  description: plumed 报告的版本号必须等于申报版本
+  description: plumed 报告的版本号必须等于申报版本。注意 plumed info --version 只输出主.次版本（如 2.10），完整版本须用 --long-version（输出 2.10.2）；失败时打印实际输出便于诊断
   category: smoke
-  cmd: plumed info --version | grep -q "${PKG_VERSION}"
+  cmd: |
+    v=$(plumed info --long-version 2>&1)
+    printf '%s\n' "$v" | grep -q "${PKG_VERSION}"
+    rc=$?
+    if [ $rc -ne 0 ]; then echo "version-report failed; plumed info --long-version output: $v (expected ${PKG_VERSION})"; fi
+    exit $rc
   timeout: 120
 - name: package-integrity
   description: conda 元数据登记的包内文件必须完整落盘
