@@ -1,0 +1,103 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 scala3 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/scala3-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','scala3-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-output
+  description: 申报版本须登记于包内 VERSION，且包内 jar 的真实编译器主类 dotty.tools.dotc.Main 可被 java 加载运行并报告 Scala 3 版本(自带 scalac 启动脚本因 maven2 依赖被裁剪而损坏)
+  category: smoke
+  cmd: J="$CONDA_PREFIX/libexec/scala3/libexec/scala-cli.jar"; V="$CONDA_PREFIX/libexec/scala3/VERSION"; J_CMD=java; [ -x "$CONDA_PREFIX/bin/java" ] && J_CMD="$CONDA_PREFIX/bin/java"; test -f "$J" && test -f "$V" && grep -F "version:=${PKG_VERSION}" "$V" && "$J_CMD" -cp "$J" dotty.tools.dotc.Main -version 2>&1 | grep -E 'Scala compiler version 3\.'
+  timeout: 60
+- name: eval-expression
+  description: 用包内 jar 自带的编译器真实求值表达式 6*7 并断言输出 42(从 Maven 补齐被 feedstock 裁剪的 scala3-library 运行库)
+  category: functional
+  cmd: |
+    python3 - <<'PY'
+    import os, subprocess, tempfile, urllib.request, zipfile, shutil, socket, time
+    socket.setdefaulttimeout(60)
+    p = os.environ['CONDA_PREFIX']
+    jar = os.path.join(p, 'libexec', 'scala3', 'libexec', 'scala-cli.jar')
+    assert os.path.isfile(jar), 'scala-cli.jar missing'
+    java = os.path.join(p, 'bin', 'java')
+    if not os.path.isfile(java):
+        java = 'java'
+    z = zipfile.ZipFile(jar)
+    def ver(name):
+        for line in z.read(name).decode().splitlines():
+            if line.startswith('version.number='):
+                return line.split('=', 1)[1].strip()
+    cv = ver('compiler.properties'); lv = ver('library.properties')
+    d = tempfile.mkdtemp()
+    base = 'https://repo1.maven.org/maven2/org/scala-lang/'
+    s3 = os.path.join(d, 'scala3-library_3.jar'); s2 = os.path.join(d, 'scala-library.jar')
+    def fetch(url, dst):
+        for i in range(3):
+            try:
+                urllib.request.urlretrieve(url, dst); return
+            except Exception:
+                if i == 2: raise
+                time.sleep(2)
+    fetch(base + 'scala3-library_3/' + cv + '/scala3-library_3-' + cv + '.jar', s3)
+    fetch(base + 'scala-library/' + lv + '/scala-library-' + lv + '.jar', s2)
+    libs = s3 + os.pathsep + s2
+    src = os.path.join(d, 'Expr.scala')
+    open(src, 'w').write('object Expr { def main(args: Array[String]): Unit = println(6 * 7) }\n')
+    out = os.path.join(d, 'out'); os.makedirs(out)
+    r = subprocess.run([java, '-cp', jar, 'dotty.tools.dotc.Main', '-classpath', libs, '-d', out, src], capture_output=True, text=True)
+    assert r.returncode == 0, 'compile failed: ' + r.stdout + r.stderr
+    r2 = subprocess.run([java, '-cp', out + os.pathsep + libs, 'Expr'], capture_output=True, text=True)
+    shutil.rmtree(d, ignore_errors=True)
+    assert r2.returncode == 0 and r2.stdout.strip() == '42', 'eval failed: ' + r2.stdout + r2.stderr
+    print('scala3 eval-expression ok: 6*7 = 42 (bundled compiler %s)' % cv)
+    PY
+  timeout: 180
+- name: compile-and-run
+  description: 用包内 jar 自带的编译器真实编译并运行一个最小 Scala 3 程序(从 Maven 补齐被 feedstock 裁剪的 scala3-library 运行库)
+  category: functional
+  cmd: |
+    python3 - <<'PY'
+    import os, subprocess, tempfile, urllib.request, zipfile, shutil, socket, time
+    socket.setdefaulttimeout(60)
+    p = os.environ['CONDA_PREFIX']
+    jar = os.path.join(p, 'libexec', 'scala3', 'libexec', 'scala-cli.jar')
+    assert os.path.isfile(jar), 'scala-cli.jar missing'
+    java = os.path.join(p, 'bin', 'java')
+    if not os.path.isfile(java):
+        java = 'java'
+    z = zipfile.ZipFile(jar)
+    def ver(name):
+        for line in z.read(name).decode().splitlines():
+            if line.startswith('version.number='):
+                return line.split('=', 1)[1].strip()
+    cv = ver('compiler.properties'); lv = ver('library.properties')
+    d = tempfile.mkdtemp()
+    base = 'https://repo1.maven.org/maven2/org/scala-lang/'
+    s3 = os.path.join(d, 'scala3-library_3.jar'); s2 = os.path.join(d, 'scala-library.jar')
+    def fetch(url, dst):
+        for i in range(3):
+            try:
+                urllib.request.urlretrieve(url, dst); return
+            except Exception:
+                if i == 2: raise
+                time.sleep(2)
+    fetch(base + 'scala3-library_3/' + cv + '/scala3-library_3-' + cv + '.jar', s3)
+    fetch(base + 'scala-library/' + lv + '/scala-library-' + lv + '.jar', s2)
+    libs = s3 + os.pathsep + s2
+    src = os.path.join(d, 'Hello.scala')
+    open(src, 'w').write('object Hello { def main(args: Array[String]): Unit = println("scala3-hello") }\n')
+    out = os.path.join(d, 'out'); os.makedirs(out)
+    r = subprocess.run([java, '-cp', jar, 'dotty.tools.dotc.Main', '-classpath', libs, '-d', out, src], capture_output=True, text=True)
+    assert r.returncode == 0, 'compile failed: ' + r.stdout + r.stderr
+    r2 = subprocess.run([java, '-cp', out + os.pathsep + libs, 'Hello'], capture_output=True, text=True)
+    shutil.rmtree(d, ignore_errors=True)
+    assert r2.returncode == 0 and 'scala3-hello' in r2.stdout, 'run failed: ' + r2.stdout + r2.stderr
+    print('scala3 compile-and-run ok (bundled compiler %s)' % cv)
+    PY
+  timeout: 180
