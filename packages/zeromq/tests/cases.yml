@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 zeromq 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/zeromq-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','zeromq-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: lib-version-api
+  description: 通过 C API zmq_version 读取的版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import ctypes,os,glob; c=ctypes; cands=[x for x in glob.glob(os.path.join(os.environ.get('CONDA_PREFIX',''),'lib','libzmq.so*')) if os.path.isfile(x)]; assert cands,'libzmq not found'; lib=c.CDLL(cands[0]); m=c.c_int(); n=c.c_int(); p=c.c_int(); lib.zmq_version(c.byref(m),c.byref(n),c.byref(p)); v='%d.%d.%d'%(m.value,n.value,p.value); assert v==os.environ['PKG_VERSION'],('libzmq %s != %s'%(v,os.environ['PKG_VERSION'])); print('libzmq version',v)"
+  timeout: 60
+- name: req-rep-roundtrip
+  description: 通过 C API 建立 inproc REQ/REP 套接字并完成一次消息往返，校验收发一致
+  category: functional
+  cmd: python3 -c "import ctypes,os,glob; c=ctypes; cands=[x for x in glob.glob(os.path.join(os.environ.get('CONDA_PREFIX',''),'lib','libzmq.so*')) if os.path.isfile(x)]; assert cands,'libzmq not found'; L=c.CDLL(cands[0]); V=c.c_void_p; L.zmq_ctx_new.restype=V; L.zmq_socket.restype=V; L.zmq_socket.argtypes=[V,c.c_int]; L.zmq_bind.argtypes=[V,c.c_char_p]; L.zmq_connect.argtypes=[V,c.c_char_p]; L.zmq_send.argtypes=[V,V,c.c_size_t,c.c_int]; L.zmq_recv.argtypes=[V,V,c.c_size_t,c.c_int]; L.zmq_close.argtypes=[V]; L.zmq_ctx_term.argtypes=[V]; ctx=L.zmq_ctx_new(); assert ctx,'zmq_ctx_new returned NULL'; rep=L.zmq_socket(ctx,4); req=L.zmq_socket(ctx,3); assert rep and req,'zmq_socket returned NULL'; assert L.zmq_bind(rep,b'inproc://zmq-roundtrip')==0,'zmq_bind failed'; assert L.zmq_connect(req,b'inproc://zmq-roundtrip')==0,'zmq_connect failed'; assert L.zmq_send(req,b'ping',4,0)==4,'zmq_send failed'; buf=c.create_string_buffer(8); n=L.zmq_recv(rep,buf,8,0); assert n==4,'zmq_recv(rep) got %d'%n; assert buf.raw[:4]==b'ping','recv mismatch'; assert L.zmq_send(rep,buf,n,0)==4,'zmq_send(rep) failed'; out=c.create_string_buffer(8); n2=L.zmq_recv(req,out,8,0); assert n2==4,'zmq_recv(req) got %d'%n2; assert out.raw[:4]==b'ping','roundtrip mismatch'; L.zmq_close(req); L.zmq_close(rep); L.zmq_ctx_term(ctx); print('libzmq req/rep inproc roundtrip ok')"
+  timeout: 120
