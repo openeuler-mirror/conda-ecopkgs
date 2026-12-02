@@ -1,0 +1,24 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 swan 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/swan-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','swan-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+# SWAN 的版本横幅只在一次成功的 COMPUTE 期间写入 PRINT；裸 STOP / 缺少底网格 / 缺少 COMPUTE 都会
+# 导致 MPI_ABORT 或段错误且 PRINT 为空。故必须复用与 stationary-compute 相同的最小定常算例。
+- name: version-banner
+  description: 用最小定常算例跑通 SWAN 计算（版本横幅仅在成功 COMPUTE 时写入 PRINT），断言 PRINT 头部版本号等于申报版本
+  category: smoke
+  cmd: 'd=$(mktemp -d) && cd "$d" && printf "PROJECT ''swan'' ''swan''\n''title1''\n''title2''\n''title3''\nCGRID REGULAR 0. 0. 0. 3000. 3000. 2 2 CIRCLE 36 0.04 1.0 24\nINPGRID BOTTOM REGULAR 0. 0. 0. 2 2 1500. 1500.\nREADINP BOTTOM 1. ''bottom.txt''\nGEN3 KOMEN\nINITIAL ZERO\nWIND 15. 0.\nCOMPUTE\nSTOP\n" > INPUT && printf "20. 20. 20.\n20. 20. 20.\n20. 20. 20.\n" > bottom.txt && swan.exe > swan.log 2>&1; rc=$?; grep -qF "VERSION NUMBER ${PKG_VERSION}" PRINT 2>/dev/null; r2=$?; if [ $rc -ne 0 ] || [ $r2 -ne 0 ]; then echo "swan version-banner FAIL rc=$rc banner=$r2"; tail -n 4 swan.log 2>/dev/null | cut -c1-120; head -n 3 PRINT 2>/dev/null | cut -c1-120; echo "KEY_ERROR swan_rc=$rc banner_present=$r2"; fi; cd /; rm -rf "$d"; test $rc -eq 0 -a $r2 -eq 0'
+  timeout: 180
+- name: stationary-compute
+  description: 用最小定常风浪算例跑通一次 SWAN 计算并断言正常结束与版本号
+  category: functional
+  cmd: 'd=$(mktemp -d) && cd "$d" && printf "PROJECT ''swan'' ''swan''\n''title1''\n''title2''\n''title3''\nCGRID REGULAR 0. 0. 0. 3000. 3000. 2 2 CIRCLE 36 0.04 1.0 24\nINPGRID BOTTOM REGULAR 0. 0. 0. 2 2 1500. 1500.\nREADINP BOTTOM 1. ''bottom.txt''\nGEN3 KOMEN\nINITIAL ZERO\nWIND 15. 0.\nCOMPUTE\nSTOP\n" > INPUT && printf "20. 20. 20.\n20. 20. 20.\n20. 20. 20.\n" > bottom.txt && swan.exe >/dev/null 2>&1; rc=$?; test -f norm_end; r2=$?; grep -qF "VERSION NUMBER ${PKG_VERSION}" PRINT 2>/dev/null; r3=$?; cd /; rm -rf "$d"; test $rc -eq 0 -a $r2 -eq 0 -a $r3 -eq 0'
+  timeout: 180
