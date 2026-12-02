@@ -1,0 +1,24 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 kraken2 包版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/kraken2-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','kraken2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: version-output
+  description: kraken2 --version 输出的版本必须包含申报版本
+  category: functional
+  cmd: kraken2 --version | grep -q "${PKG_VERSION}"
+  timeout: 60
+# CI 精简容器缺少 xargs（findutils），而 kraken2-build 的 build_kraken2_db.sh 在 step1/2/3 依赖
+# find|xargs 拼接序列；缺 xargs 时 set -e+pipefail 使构建静默退出。故先用 conda 安装 findutils 提供 xargs。
+- name: build-and-classify
+  description: 用带 kraken:taxid 的自定义序列构建微型 Kraken2 数据库并完成一次分类，断言产出分类命中 taxid 562
+  category: functional
+  cmd: d=$(mktemp -d) && conda install -y -p "$CONDA_PREFIX" -c conda-forge findutils > "$d/findutils.log" 2>&1; fi=$?; mkdir -p "$d/db/taxonomy" && printf '1\t|\t1\t|\tno rank\t|\n562\t|\t1\t|\tspecies\t|\n' > "$d/db/taxonomy/nodes.dmp" && printf '1\t|\troot\t|\t\t|\tscientific name\t|\n562\t|\tEscherichia coli\t|\t\t|\tscientific name\t|\n' > "$d/db/taxonomy/names.dmp" && printf '>ref1|kraken:taxid|562\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/ref.fa" && kraken2-build --add-to-library "$d/ref.fa" --db "$d/db" --no-masking > "$d/add.log" 2>&1; a=$?; kraken2-build --build --db "$d/db" --threads 1 > "$d/build.log" 2>&1; b=$?; printf '>read1\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n' > "$d/query.fa"; kraken2 --db "$d/db" --minimum-hit-groups 1 --output "$d/out.txt" "$d/query.fa" > "$d/cls.log" 2>&1; c=$?; ok=1; [ $a -eq 0 ] && [ $b -eq 0 ] && [ $c -eq 0 ] && grep -q '^C' "$d/out.txt" 2>/dev/null && grep -q '562' "$d/out.txt" 2>/dev/null && ok=0; if [ $ok -ne 0 ]; then echo "kraken2 build-classify FAIL add=$a build=$b classify=$c findutils=$fi"; tail -n 4 "$d/build.log" 2>/dev/null | cut -c1-120; tail -n 3 "$d/cls.log" 2>/dev/null | cut -c1-120; echo "KEY_ERROR add=$a build=$b classify=$c xargs=$(command -v xargs || echo MISSING)"; fi; rm -rf "$d"; [ $ok -eq 0 ]
+  timeout: 300
