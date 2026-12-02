@@ -11,12 +11,12 @@ cases:
   cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioawk-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
   timeout: 120
 - name: functional-fasta-parse
-  description: 用 bioawk 解析 FASTA 并断言序列名与序列长度
+  description: 用 bioawk 解析 FASTA 并断言序列名与序列长度（-c fastx 模式下 OFS 为 TAB，比较前用 tr 将 TAB 归一化为空格）；失败分支打印真实输出与 stderr
   category: functional
-  cmd: 'f=$(mktemp); printf ">seq1 comment\nACGTACGTACGT\n>seq2\nNNNN\n" > "$f"; bioawk -c fastx ''{print $name, length($seq)}'' "$f" | grep -q "^seq1 12$" && bioawk -c fastx ''{print $name, length($seq)}'' "$f" | grep -q "^seq2 4$"; rc=$?; rm -f "$f"; exit $rc'
+  cmd: d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; printf '>seq1 comment\nACGTACGTACGT\n>seq2\nNNNN\n' > "$d/in.fa"; bioawk -c fastx '{print $name, length($seq)}' "$d/in.fa" > "$d/out" 2>"$d/err"; rc=$?; if [ "$rc" -ne 0 ]; then echo "FAIL bioawk-fasta rc=$rc"; cat "$d/err"; exit 1; fi; got=$(tr '\t' ' ' < "$d/out"); echo "$got" | grep -q '^seq1 12$' || { echo "FAIL fasta-seq1 want [seq1 12] got [$got]"; cat "$d/err"; exit 1; }; echo "$got" | grep -q '^seq2 4$' || { echo "FAIL fasta-seq2 want [seq2 4] got [$got]"; cat "$d/err"; exit 1; }; echo "fasta ok [$got]"
   timeout: 120
 - name: functional-fastq-parse
-  description: 用 bioawk 解析 FASTQ 并断言 read 名、序列与质量长度
+  description: 用 bioawk 解析两条 FASTQ 记录并断言 read 名、序列与质量长度（-c fastx 模式下 OFS 为 TAB，比较前用 tr 归一化为空格）；失败分支打印真实输出与 stderr
   category: functional
-  cmd: 'f=$(mktemp); printf "@read1\nACGT\n+\nIIII\n" > "$f"; bioawk -c fastx ''{print $name, length($seq), length($qual)}'' "$f" | grep -q "^read1 4 4$"; rc=$?; rm -f "$f"; exit $rc'
+  cmd: d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; printf '@read1\nACGT\n+\nIIII\n@read2\nACGTAC\n+\nIIIIII\n' > "$d/in.fq"; bioawk -c fastx '{print $name, length($seq), length($qual)}' "$d/in.fq" > "$d/out" 2>"$d/err"; rc=$?; if [ "$rc" -ne 0 ]; then echo "FAIL bioawk-fastq rc=$rc"; cat "$d/err"; exit 1; fi; got=$(tr '\t' ' ' < "$d/out"); echo "$got" | grep -q '^read1 4 4$' || { echo "FAIL fastq-read1 want [read1 4 4] got [$got]"; cat "$d/err"; exit 1; }; echo "$got" | grep -q '^read2 6 6$' || { echo "FAIL fastq-read2 want [read2 6 6] got [$got]"; cat "$d/err"; exit 1; }; echo "fastq ok [$got]"
   timeout: 120
