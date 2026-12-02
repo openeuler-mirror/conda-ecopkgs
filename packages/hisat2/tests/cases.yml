@@ -18,5 +18,5 @@ cases:
 - name: index-build-and-align
   description: 用 hisat2-build 构建索引并对合成读段执行真实比对，SAM 输出应包含比对结果
   category: integration
-  cmd: d=$(mktemp -d) && cd "$d" && python3 -c "import random;random.seed(42);print('>ref');print(''.join(random.choice('ACGT') for _ in range(10000)))" > ref.fa && hisat2-build ref.fa idx && python3 -c "s=open('ref.fa').read().split(chr(10))[1];print('>r1');print(s[200:300])" > reads.fa && hisat2 -x idx -U reads.fa -S out.sam --no-unal && grep -q '^r1' out.sam; rc=$?; cd /; rm -rf "$d"; exit $rc
+  cmd: d=$(mktemp -d) && cd "$d" && python3 -c "import random;random.seed(42);print('>ref');print(''.join(random.choice('ACGT') for _ in range(10000)))" > ref.fa && hisat2-build ref.fa idx && python3 -c "s=open('ref.fa').read().split(chr(10))[1];print('>r1');print(s[200:300])" > reads.fa && hisat2 -f -x idx -U reads.fa -S out.sam --no-unal && grep -q '^r1' out.sam; rc=$?; cd /; rm -rf "$d"; exit $rc
   timeout: 300
