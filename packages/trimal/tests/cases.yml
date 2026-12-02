@@ -1,0 +1,23 @@
+# generated-by: auto-upgrade
+cases:
+- name: trimal-version
+  description: trimal --version 自报版本(上游格式 v1.5.rev1，.revN 即补丁号)规范化后必须等于申报版本
+  category: smoke
+  cmd: |
+    raw=$(trimal --version 2>&1); rc=$?
+    echo "trimal --version rc=$rc output=[$raw]"
+    v=$(printf '%s\n' "$raw" | grep -oE '[0-9]+(\.rev[0-9]+|\.[0-9]+)+' | head -n1 | sed 's/\.rev/./g')
+    if [ "$v" = "$PKG_VERSION" ]; then echo "normalized version [$v] matches PKG_VERSION"; exit 0; fi
+    echo "FAIL: extracted [$v] != PKG_VERSION [$PKG_VERSION]"
+    exit 1
+  timeout: 60
+- name: trimal-functional
+  description: 用最小 FASTA 多重比对真实运行 trimal -nogaps 裁剪，断言输出文件非空且不含 gap 列
+  category: functional
+  cmd: d=$(mktemp -d); printf '>s1\nACGT-ACGT\n>s2\nACGT-ACGT\n>s3\nACGTAACGT\n' > "$d/in.fa"; trimal -in "$d/in.fa" -out "$d/out.fa" -nogaps >/dev/null 2>&1; rc=$?; test $rc -eq 0 && test -s "$d/out.fa" && grep -q '>s1' "$d/out.fa" && grep -q '>s3' "$d/out.fa" && ! grep -q -- '-' "$d/out.fa"; rc2=$?; rm -rf "$d"; exit $rc2
+  timeout: 120
+- name: trimal-package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','trimal-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
