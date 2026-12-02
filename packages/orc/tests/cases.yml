@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 orc 版本必须与申报版本一致
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/orc-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: header-version
+  description: orc-config.hh 头文件中的 ORC_VERSION 宏必须等于申报版本
+  category: smoke
+  cmd: 'grep -q "ORC_VERSION \"${PKG_VERSION}\"" "$CONDA_PREFIX/include/orc/orc-config.hh"'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','orc-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: csv-import-roundtrip
+  description: 用 csv-import 将 CSV 写入 ORC 文件，再用 orc-contents 读回并校验两列数据完整无损
+  category: functional
+  cmd: 'd=$(mktemp -d) && trap ''rm -rf "$d"'' EXIT && printf ''1,hello\n2,world\n'' > "$d/in.csv" && csv-import ''struct<a:int,b:string>'' "$d/in.csv" "$d/out.orc" >/dev/null && orc-contents "$d/out.orc" > "$d/out.txt" && grep -q ''"a": 1'' "$d/out.txt" && grep -q ''"b": "hello"'' "$d/out.txt" && grep -q ''"a": 2'' "$d/out.txt" && grep -q ''"b": "world"'' "$d/out.txt" && echo ''orc csv-import roundtrip ok'''
+  timeout: 120
