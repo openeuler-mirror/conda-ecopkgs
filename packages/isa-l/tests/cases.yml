@@ -21,7 +21,7 @@ cases:
   cmd: python3 -c "import ctypes,glob,os; L=ctypes.CDLL(glob.glob(os.path.join(os.environ['CONDA_PREFIX'],'lib','libisal.so*'))[0]); L.crc32_gzip_refl.restype=ctypes.c_uint32; L.crc32_gzip_refl.argtypes=[ctypes.c_uint32,ctypes.c_char_p,ctypes.c_uint64]; c=L.crc32_gzip_refl(0,b'123456789',9); assert c==0xCBF43926,'crc32_gzip_refl=0x%08x'%c; print('crc32_gzip_refl ok 0x%08x'%c)"
   timeout: 120
 - name: igzip-roundtrip
-  description: 用 igzip 压缩文件再解压，输出必须与原文件字节一致
+  description: 用 igzip 压缩文件再解压，输出必须与原文件字节一致（容器无 cmp，改用 python3 逐字节比较）
   category: functional
-  cmd: 'd=$(mktemp -d) && trap "rm -rf $d" EXIT && printf "isa-l %s roundtrip data\n" "${PKG_VERSION}" > "$d/data.txt" && igzip -k "$d/data.txt" && igzip -cd "$d/data.txt.gz" | cmp - "$d/data.txt" && echo igzip-roundtrip-ok'
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf 'isa-l %s roundtrip data\n' "${PKG_VERSION}" > "$d/data.txt" && igzip -k "$d/data.txt" && igzip -cd "$d/data.txt.gz" | python3 -c "import sys; a=sys.stdin.buffer.read(); b=open(sys.argv[1],'rb').read(); ok=(a==b); print('igzip roundtrip %d bytes, match=%s'%(len(a),ok)); sys.exit(0 if ok else 1)" "$d/data.txt" && echo igzip-roundtrip-ok
   timeout: 120
