@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 bioconductor-geneselectmmd 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/bioconductor-geneselectmmd-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioconductor-geneselectmmd-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: r-version-check
+  description: R 内加载 GeneSelectMMD 后 packageVersion 输出必须等于申报版本
+  category: smoke
+  cmd: Rscript -e 'v <- as.character(packageVersion("GeneSelectMMD")); cat(v, "\n"); stopifnot(v == Sys.getenv("PKG_VERSION"))'
+  timeout: 120
+- name: gsmmd-selection
+  description: 构造含上下调差异的合成 ExpressionSet 运行 gsMMD，断言返回含 18 个参数的模型、三分类基因归属及 4 项错误率
+  category: functional
+  cmd: Rscript -e 'library(GeneSelectMMD); set.seed(1); ng <- 40; nc <- 5; nn <- 5; ns <- nc + nn; mat <- matrix(rnorm(ng * ns, mean = 8, sd = 0.5), nrow = ng, dimnames = list(paste0("g", seq_len(ng)), paste0("s", seq_len(ns)))); mat[1:10, 1:nc] <- mat[1:10, 1:nc] + 2; mat[11:20, 1:nc] <- mat[11:20, 1:nc] - 2; eset <- Biobase::ExpressionSet(assayData = mat); memSubjects <- c(rep(1, nc), rep(0, nn)); obj <- gsMMD(eset, memSubjects, transformFlag = FALSE, scaleFlag = FALSE, quiet = TRUE); stopifnot(is.list(obj), "para" %in% names(obj), is.numeric(obj$para), length(obj$para) == 18, length(obj$memGenes) == ng, all(obj$memGenes %in% c(1, 2, 3))); er <- errRates(obj); stopifnot(is.numeric(er), length(er) == 4, all(c("FDR", "FNDR", "FPR", "FNR") %in% names(er))); cat("gsMMD functional ok\n")'
+  timeout: 300

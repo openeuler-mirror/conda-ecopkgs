@@ -1,0 +1,27 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 geos 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/geos-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','geos-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: geos-config-version
+  description: geos-config --version 输出必须包含申报版本号
+  category: smoke
+  cmd: geos-config --version | grep -F "${PKG_VERSION}"
+  timeout: 60
+- name: geos-config-includes
+  description: geos-config 能输出真实可用的头文件目录与 C 库链接参数
+  category: functional
+  cmd: inc=$(geos-config --includes) && test -n "$inc" && test -f "$inc/geos_c.h" && geos-config --clibs | grep -q -- "-lgeos_c"
+  timeout: 60
+- name: capi-functional
+  description: 通过 C API 加载 libgeos_c 解析 WKT 多边形并计算面积，同时断言 GEOSversion 包含申报版本
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; libs=glob.glob(os.path.join(p,'lib','libgeos_c.so*')); assert libs,'libgeos_c.so not found'; L=ctypes.CDLL(libs[0]); L.GEOSversion.restype=ctypes.c_char_p; v=L.GEOSversion().decode(); e=os.environ['PKG_VERSION']; assert e in v,'GEOSversion %s does not contain %s'%(v,e); L.initGEOS.argtypes=[ctypes.c_void_p,ctypes.c_void_p]; L.initGEOS.restype=None; L.initGEOS(None,None); L.GEOSWKTReader_create.restype=ctypes.c_void_p; L.GEOSWKTReader_read.restype=ctypes.c_void_p; L.GEOSWKTReader_read.argtypes=[ctypes.c_void_p,ctypes.c_char_p]; L.GEOSWKTReader_destroy.argtypes=[ctypes.c_void_p]; L.GEOSArea.restype=ctypes.c_int; L.GEOSArea.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_double)]; L.GEOSGeom_destroy.argtypes=[ctypes.c_void_p]; r=L.GEOSWKTReader_create(); g=L.GEOSWKTReader_read(r,b'POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))'); assert g,'failed to parse WKT'; a=ctypes.c_double(); rc=L.GEOSArea(g,ctypes.byref(a)); assert rc==1,'GEOSArea returned %d'%rc; assert abs(a.value-1.0)<1e-9,'unexpected area %r'%a.value; L.GEOSGeom_destroy(g); L.GEOSWKTReader_destroy(r); L.finishGEOS(); print('geos C API ok version=%s area=%.6f'%(v,a.value))"
+  timeout: 120

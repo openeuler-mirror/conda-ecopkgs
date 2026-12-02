@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: tesseract 报告的版本必须等于申报版本
+  category: smoke
+  cmd: 'tesseract --version 2>&1 | grep -q "${PKG_VERSION}"'
+  timeout: 60
+- name: list-langs
+  description: --list-langs 必须枚举出内置 eng 语言数据，证明 tessdata 安装完整
+  category: smoke
+  cmd: 'tesseract --list-langs 2>&1 | grep -q eng'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','tesseract-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: ocr-functional
+  description: 生成含 HELLO 文字的 PGM 图像并调用 tesseract 识别，输出必须包含 hello，验证真实 OCR 能力
+  category: functional
+  cmd: 't=$(mktemp -d) && trap "rm -rf $t" EXIT && python3 -c ''import sys;F={"H":[17,17,17,31,17,17,17],"E":[31,16,16,30,16,16,31],"L":[16,16,16,16,16,16,31],"O":[14,17,17,17,17,17,14]};s="HELLO";sc=8;cw=5;ch=7;gap=2;W=(cw*len(s)+gap*(len(s)-1))*sc+sc*2;H=ch*sc+sc*2;B={(sc+n*(cw+gap)*sc+k*sc+i,sc+r*sc+j) for n,c in enumerate(s) for r in range(ch) for k in range(cw) for i in range(sc) for j in range(sc) if F[c][r]>>(cw-1-k)&1};sys.stdout.buffer.write(b"P5\n%d %d\n255\n"%(W,H)+bytes(255 if (x,y) not in B else 0 for y in range(H) for x in range(W)))'' > "$t/i.pgm" && tesseract "$t/i.pgm" stdout -l eng --psm 7 2>/dev/null | grep -qi hello'
+  timeout: 120

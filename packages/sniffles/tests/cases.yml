@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据登记的 sniffles 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/sniffles-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-output
+  description: sniffles --version 输出的版本必须包含申报版本号
+  category: smoke
+  cmd: sniffles --version 2>&1 | grep -qF "${PKG_VERSION}"
+  timeout: 60
+- name: functional-sv-call
+  description: 用 pysam 构造排序并建索引的合成 BAM，运行 sniffles 完成端到端 SV 检测并断言输出 VCF 头与版本信息
+  category: functional
+  cmd: 'd=$(mktemp -d); python3 -c ''import pysam,sys; d=sys.argv[1]; o=pysam.AlignmentFile(d+"/in.bam","wb",header={"HD":{"VN":"1.6","SO":"coordinate"},"SQ":[{"SN":"ctg1","LN":2000}]}); h=o.header; [o.write(pysam.AlignedSegment.fromstring(chr(9).join(["r"+str(i),"0","ctg1",str(101+i*200),"60","1000M","*","0","0","ACGT"*250,"I"*1000]),h)) for i in range(4)]; o.close(); pysam.index(d+"/in.bam")'' "$d" && sniffles --input "$d/in.bam" --vcf "$d/out.vcf" --threads 1 -c ctg1 >/dev/null 2>&1 && grep -q "^#CHROM" "$d/out.vcf" && grep -qF "source=Sniffles2_${PKG_VERSION}" "$d/out.vcf"; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 180

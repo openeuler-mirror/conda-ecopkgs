@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 openh264 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/openh264-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','openh264-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: native-version
+  description: 通过 WelsGetCodecVersionEx 读取的编解码库版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import ctypes,os,glob; c=ctypes; p=os.environ['CONDA_PREFIX']; cands=[x for x in glob.glob(os.path.join(p,'lib','libopenh264.so*')) if os.path.isfile(x)]; assert cands,'libopenh264 not found'; L=c.CDLL(cands[0]); V=type('V',(c.Structure,),{'_fields_':[('major',c.c_uint),('minor',c.c_uint),('rev',c.c_uint),('res',c.c_uint)]}); L.WelsGetCodecVersionEx.argtypes=[c.POINTER(V)]; v=V(); L.WelsGetCodecVersionEx(c.byref(v)); got='%d.%d.%d'%(v.major,v.minor,v.rev); exp=os.environ['PKG_VERSION']; assert got==exp,'openh264 version %s != %s'%(got,exp); print('openh264 version',got)"
+  timeout: 60
+- name: cli-encode-decode-roundtrip
+  description: 用 h264enc 编码一段 64x64 的 I420 序列再用 h264dec 解码，校验往返成功且产生有效输出
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && cd "$d" && python3 -c "w=h=64; n=3; o=open('in.yuv','wb'); [o.write(bytes(((i+k*16)%256 for i in range(w*h)))+bytes([128])*(w*h//2)) for k in range(n)]; o.close()" && printf 'FrameWidth 64\nFrameHeight 64\nFrameRateOut 30\nProfileIdc 66\nSliceMode 0\nInitialQP 26\n' > layer0.cfg && printf 'SourceWidth 64\nSourceHeight 64\nInputFile in.yuv\nOutputFile out.264\nMaxFrameRate 30\nFramesToBeEncoded 3\nTemporalLayerNum 1\nIntraPeriod 0\nRCMode -1\nNumLayers 1\nLayerCfg layer0.cfg\n' > welsenc.cfg && h264enc welsenc.cfg > enc.log 2>&1 && h264dec out.264 out.yuv > dec.log 2>&1 && test -s out.264 && test -s out.yuv && grep -q 'Frames:[[:space:]]*[1-9]' dec.log && echo 'openh264 encode/decode roundtrip ok'
+  timeout: 120

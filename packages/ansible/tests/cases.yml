@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 ansible 版本必须等于申报版本
+  category: smoke
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/ansible-${PKG_VERSION}-"*.json >/dev/null 2>&1'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','ansible-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-ping
+  description: 用本地连接对 localhost 执行 ping 模块并断言返回 pong 验证 ansible 真实可执行
+  category: functional
+  cmd: 'ansible localhost -c local -m ping 2>&1 | grep -q pong'
+  timeout: 120

@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 rdma-core 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/rdma-core-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','rdma-core-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: libibverbs-device-list
+  description: 通过 ctypes 加载 libibverbs 调用 ibv_get_device_list 扫描设备并释放结果，验证核心库可用
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(p,'lib','libibverbs.so*'))[0]; l=ctypes.CDLL(so); l.ibv_get_device_list.restype=ctypes.c_void_p; l.ibv_get_device_list.argtypes=[ctypes.POINTER(ctypes.c_int)]; l.ibv_free_device_list.argtypes=[ctypes.c_void_p]; n=ctypes.c_int(); lst=l.ibv_get_device_list(ctypes.byref(n)); l.ibv_free_device_list(lst) if lst else None; print('ibv_get_device_list ok devices=%d'%n.value)"
+  timeout: 120
+- name: librdmacm-devices
+  description: 通过 ctypes 加载 librdmacm 调用 rdma_get_devices 并释放结果，验证通信管理库可用
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; so=glob.glob(os.path.join(p,'lib','librdmacm.so*'))[0]; l=ctypes.CDLL(so); l.rdma_get_devices.restype=ctypes.c_void_p; l.rdma_free_devices.argtypes=[ctypes.c_void_p]; lst=l.rdma_get_devices(); l.rdma_free_devices(lst) if lst else None; print('rdma_get_devices ok')"
+  timeout: 120

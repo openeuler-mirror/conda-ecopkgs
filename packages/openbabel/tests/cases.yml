@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 openbabel 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/openbabel-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: version-check
+  description: obabel 命令行工具的版本号必须等于申报版本
+  category: smoke
+  cmd: obabel -V 2>&1 | grep -q "${PKG_VERSION}"
+  timeout: 60
+- name: functional-conversion
+  description: 将 SMILES 转换为规范化 SMILES 与 SDF 格式并断言输出含碳骨架与 V2000 结构块
+  category: functional
+  cmd: tmp=$(mktemp -d) && printf 'CC(=O)O\n' > "$tmp/in.smi" && obabel "$tmp/in.smi" -ocan 2>/dev/null | grep -q 'C' && obabel "$tmp/in.smi" -osdf 2>/dev/null | grep -q 'V2000'; rc=$?; rm -rf "$tmp"; exit $rc
+  timeout: 120
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','openbabel-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120

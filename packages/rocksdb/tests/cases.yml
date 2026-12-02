@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中已安装的 rocksdb 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/rocksdb-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','rocksdb-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: header-version
+  description: 已安装头文件 rocksdb/version.h 中 ROCKSDB_MAJOR.MINOR.PATCH 必须与申报版本一致
+  category: smoke
+  cmd: python3 -c "import os,re; t=open(os.path.join(os.environ['CONDA_PREFIX'],'include','rocksdb','version.h')).read(); g=lambda n:int(re.search(r'#define\s+ROCKSDB_%s\s+(\d+)'%n,t).group(1)); hv=(g('MAJOR'),g('MINOR'),g('PATCH')); pv=tuple(int(x) for x in os.environ['PKG_VERSION'].split('.')[:3]); pv=pv+(0,)*(3-len(pv)); assert hv[:2]==pv[:2],'major.minor mismatch header=%s pkg=%s'%(hv,pv); assert hv[2]==pv[2],'patch mismatch header=%s pkg=%s'%(hv,pv); print('rocksdb header version','.'.join(map(str,hv)))"
+  timeout: 60
+- name: c-api-kv-roundtrip
+  description: 通过 C API 创建数据库并完成 put/get 的键值写入与读取往返校验
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && python3 -c "import ctypes,os,sys; P=os.environ['CONDA_PREFIX']; L=ctypes.CDLL(os.path.join(P,'lib','librocksdb.so')); C=ctypes.c_void_p; L.rocksdb_options_create.restype=C; L.rocksdb_options_set_create_if_missing.argtypes=[C,ctypes.c_ubyte]; L.rocksdb_options_destroy.argtypes=[C]; L.rocksdb_open.restype=C; L.rocksdb_open.argtypes=[C,ctypes.c_char_p,ctypes.POINTER(ctypes.c_char_p)]; L.rocksdb_put.argtypes=[C,C,ctypes.c_char_p,ctypes.c_size_t,ctypes.c_char_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_char_p)]; L.rocksdb_get.restype=C; L.rocksdb_get.argtypes=[C,C,ctypes.c_char_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t),ctypes.POINTER(ctypes.c_char_p)]; L.rocksdb_free.argtypes=[C]; L.rocksdb_close.argtypes=[C]; L.rocksdb_writeoptions_create.restype=C; L.rocksdb_writeoptions_destroy.argtypes=[C]; L.rocksdb_readoptions_create.restype=C; L.rocksdb_readoptions_destroy.argtypes=[C]; o=L.rocksdb_options_create(); L.rocksdb_options_set_create_if_missing(o,1); e=ctypes.c_char_p(); db=L.rocksdb_open(o,sys.argv[1].encode(),ctypes.byref(e)); assert db and not e.value,'open failed '+str(e.value); w=L.rocksdb_writeoptions_create(); r=L.rocksdb_readoptions_create(); L.rocksdb_put(db,w,b'hello',5,b'rocksdb',7,ctypes.byref(e)); assert not e.value,'put failed '+str(e.value); n=ctypes.c_size_t(); g=L.rocksdb_get(db,r,b'hello',5,ctypes.byref(n),ctypes.byref(e)); assert g and not e.value,'get failed '+str(e.value); v=ctypes.string_at(g,n.value); assert v==b'rocksdb','value mismatch '+repr(v); L.rocksdb_free(g); L.rocksdb_close(db); L.rocksdb_readoptions_destroy(r); L.rocksdb_writeoptions_destroy(w); L.rocksdb_options_destroy(o); print('rocksdb put/get roundtrip ok '+v.decode())" "$d"
+  timeout: 120
