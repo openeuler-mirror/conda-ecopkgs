@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 bedtools 版本必须等于申报版本
+  category: smoke
+  cmd: 'bedtools --version 2>&1 | grep -q "bedtools v${PKG_VERSION}"'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bedtools-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: functional-intersect
+  description: 用 bedtools intersect 计算两个 BED 区间的交集并断言真实语义：默认输出裁剪后的重叠区间 chr1 5 10，-wa 才输出原始 A 区间 chr1 0 10；失败分支打印真实输出与 stderr
+  category: functional
+  cmd: t=$(mktemp -d); trap 'rm -rf "$t"' EXIT; printf 'chr1\t0\t10\nchr1\t20\t30\n' > "$t/a.bed"; printf 'chr1\t5\t15\n' > "$t/b.bed"; bedtools intersect -a "$t/a.bed" -b "$t/b.bed" > "$t/got" 2>"$t/err"; rc=$?; if [ "$rc" -ne 0 ]; then echo "FAIL intersect rc=$rc"; cat "$t/err"; exit 1; fi; got=$(tr '\t' ' ' < "$t/got"); if [ "$got" != 'chr1 5 10' ]; then echo "FAIL intersect-overlap want [chr1 5 10] got [$got]"; cat "$t/err"; exit 1; fi; bedtools intersect -wa -a "$t/a.bed" -b "$t/b.bed" > "$t/wa" 2>"$t/err2"; rc=$?; if [ "$rc" -ne 0 ]; then echo "FAIL intersect-wa rc=$rc"; cat "$t/err2"; exit 1; fi; wa=$(tr '\t' ' ' < "$t/wa"); if [ "$wa" != 'chr1 0 10' ]; then echo "FAIL intersect-wa want [chr1 0 10] got [$wa]"; exit 1; fi; echo "intersect ok overlap=[$got] original=[$wa]"
+  timeout: 120
+- name: functional-merge
+  description: 用 bedtools merge 合并重叠 BED 区间验证真实功能
+  category: functional
+  cmd: 't=$(mktemp -d); printf "chr1\t0\t10\nchr1\t5\t15\nchr1\t20\t25\n" > "$t/a.bed"; bedtools merge -i "$t/a.bed" | tr "\t" " " | grep -q "chr1 0 15"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
