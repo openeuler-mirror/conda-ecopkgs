@@ -8,7 +8,7 @@ cases:
 - name: falcon-functional
   description: 用 falcon.App 注册路由并通过测试客户端发起 GET 请求，断言响应状态与 JSON 内容，验证框架可用
   category: functional
-  cmd: python3 -c "import falcon; R=type('R',(),{'on_get':lambda self,req,resp:setattr(resp,'media',{'msg':'hello'})}); app=falcon.App(); app.add_route('/hello',R()); c=falcon.testing.TestClient(app); r=c.simulate_get('/hello'); assert r.status_code==200 and r.json['msg']=='hello', (r.status_code, r.text); print('falcon-functional-ok')"
+  cmd: python3 -c "import falcon; import falcon.testing; R=type('R',(),{'on_get':lambda self,req,resp:setattr(resp,'media',{'msg':'hello'})}); app=falcon.App(); app.add_route('/hello',R()); c=falcon.testing.TestClient(app); r=c.simulate_get('/hello'); assert r.status_code==200 and r.json['msg']=='hello', (r.status_code, r.text); print('falcon-functional-ok')"
   timeout: 120
 - name: package-integrity
   description: conda 元数据登记的包内文件必须完整落盘
