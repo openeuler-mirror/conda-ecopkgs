@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 go 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/go-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: go-version
+  description: go 报告的版本号必须与申报版本一致
+  category: functional
+  cmd: go version | grep -F "go${PKG_VERSION}"
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','go-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: go-build-run
+  description: 编译并运行一个仅依赖标准库的最小 Go 程序并断言输出
+  category: functional
+  cmd: d=$(mktemp -d); trap 'rm -rf $d' EXIT; printf 'package main\nimport "fmt"\nfunc main(){fmt.Println("hello-go")}\n' > "$d/main.go"; go run "$d/main.go" | grep -q hello-go
+  timeout: 120
