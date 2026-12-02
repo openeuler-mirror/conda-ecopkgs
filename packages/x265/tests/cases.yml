@@ -1,0 +1,17 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 x265 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/x265-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','x265-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: encode-raw-yuv
+  description: 用最小 64x64（一个 CTU）原始 YUV 输入跑通 x265 编码，断言输出为含 HEVC NAL 起始码的非空码流
+  category: functional
+  cmd: python3 -c "import subprocess,tempfile,os,sys,shutil; d=tempfile.mkdtemp(); out=os.path.join(d,'out.hevc'); p=subprocess.run(['x265','--input','/dev/zero','--input-res','64x64','--fps','1','--frames','1','-o',out],capture_output=True); ok=(p.returncode==0 and os.path.isfile(out) and os.path.getsize(out)>0); raw=open(out,'rb').read() if ok else b''; ok=ok and (b'\x00\x00\x00\x01' in raw or b'\x00\x00\x01' in raw); print('x265 encoded %d bytes'%len(raw) if ok else p.stderr.decode(errors='replace')); shutil.rmtree(d, ignore_errors=True); sys.exit(0 if ok else 1)"
+  timeout: 120
