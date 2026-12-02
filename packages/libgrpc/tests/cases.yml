@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 libgrpc 版本必须等于申报版本
+  category: functional
+  cmd: ls "$CONDA_PREFIX/conda-meta/libgrpc-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libgrpc-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: grpc-c-api-version
+  description: 通过 ctypes 加载 libgrpc 并调用 grpc_version_string，断言返回的 gRPC core 运行时版本为合法数字版本格式（core 版本独立于包版本，包版本由 installed-version 校验）
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os,re; p=os.environ['CONDA_PREFIX']; c=[x for x in glob.glob(os.path.join(p,'lib','libgrpc.so*')) if x.endswith('.so')] or glob.glob(os.path.join(p,'lib','libgrpc.so*')); lib=ctypes.CDLL(c[0]); lib.grpc_version_string.restype=ctypes.c_char_p; v=lib.grpc_version_string().decode(); assert re.match(r'^\d+\.\d+\.\d+', v), 'unexpected grpc core version string '+repr(v); print('grpc core version', v)"
+  timeout: 60
+- name: grpc-init-shutdown
+  description: 通过 ctypes 调用 gRPC C API 的 grpc_init 与 grpc_shutdown，验证核心运行时可正常初始化与清理
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; c=[x for x in glob.glob(os.path.join(p,'lib','libgrpc.so*')) if x.endswith('.so')] or glob.glob(os.path.join(p,'lib','libgrpc.so*')); lib=ctypes.CDLL(c[0]); lib.grpc_init(); lib.grpc_shutdown(); print('grpc init/shutdown ok')"
+  timeout: 60
