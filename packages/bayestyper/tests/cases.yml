@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 bayestyper 版本必须与申报版本一致
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/bayestyper-${PKG_VERSION}-"*.json'
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bayestyper-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: bayestyper-banner
+  description: 两个可执行程序均可运行且启动横幅包含工具名与申报版本号
+  category: smoke
+  cmd: 'bayesTyper | grep -F "BayesTyper" && bayesTyper | grep -F "${PKG_VERSION}" && bayesTyperTools | grep -F "BayesTyperTools"'
+  timeout: 60
+- name: combine-callsets
+  description: 用两个仅含 header 的极简 VCF 执行 bayesTyperTools combine，断言输出合并全部 contig 并写入 ACO 来源描述符。上游缺陷：bioconda 发布的二进制以 NDEBUG 编译，contig 索引只在 assert 表达式内填充，任何含变异记录的输入都会使 combine 段错误，故功能验证限于 header 级合并
+  category: functional
+  cmd: 't=$(mktemp -d) && printf "##fileformat=VCFv4.2\n##contig=<ID=chr1,length=1000>\n##contig=<ID=chr3,length=3000>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n" > "$t/a.vcf" && printf "##fileformat=VCFv4.2\n##contig=<ID=chr2,length=2000>\n##contig=<ID=chr3,length=3000>\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n" > "$t/b.vcf" && bayesTyperTools combine -v "caller1:$t/a.vcf,caller2:$t/b.vcf" -o "$t/out" && grep -q "##contig=<ID=chr1,length=1000>" "$t/out.vcf" && grep -q "##contig=<ID=chr2,length=2000>" "$t/out.vcf" && grep -q "##contig=<ID=chr3,length=3000>" "$t/out.vcf" && grep -q "ID=ACO" "$t/out.vcf"; rc=$?; rm -rf "$t"; exit $rc'
+  timeout: 120
