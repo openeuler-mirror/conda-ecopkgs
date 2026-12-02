@@ -1,0 +1,36 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: 已安装的 nwchem 版本必须等于申报版本
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/nwchem-${PKG_VERSION}-"*.json
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','nwchem-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: scf-calculation
+  description: 运行水分子的 STO-3G 基组 SCF 计算，断言输出总能量在合理区间且横幅含 NWChem 主版本号。注意：7.3.1 包内二进制横幅自报 (NWChem) 7.3.0（上游未同步版本字符串），故版本断言用主.次版本（${PKG_VERSION%.*}）；失败时输出 nw.out 尾部便于诊断
+  category: functional
+  cmd: |
+    t=$(mktemp -d) && cd "$t"
+    export NWCHEM_BASIS_LIBRARY="$CONDA_PREFIX/share/nwchem/libraries/"
+    export NWCHEM_NWPW_LIBRARY="$CONDA_PREFIX/share/nwchem/libraryps/"
+    export OMP_NUM_THREADS=1
+    printf 'title "water"\ngeometry\nO 0.0 0.0 0.0\nH 0.0 0.75 0.6\nH 0.0 -0.75 0.6\nend\nbasis\n* library STO-3G\nend\ntask scf\n' > h2o.nw
+    nwchem h2o.nw > nw.out 2>&1
+    rc=$?
+    if [ $rc -eq 0 ]; then
+      grep -q "(NWChem) ${PKG_VERSION%.*}" nw.out
+      rc=$?
+    fi
+    if [ $rc -eq 0 ]; then
+      python3 -c "import re; t=open('nw.out').read(); m=re.search(r'Total SCF energy =\s*(-?[\d.]+)', t); assert m, 'no Total SCF energy in output'; e=float(m.group(1)); assert -75.1 < e < -74.8, e; print('SCF energy', e)"
+      rc=$?
+    fi
+    if [ $rc -ne 0 ]; then echo "scf-calculation failed rc=$rc; nw.out tail:"; tail -c 1500 nw.out; fi
+    cd /
+    rm -rf "$t"
+    exit $rc
+  timeout: 300
