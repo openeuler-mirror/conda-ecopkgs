@@ -11,9 +11,13 @@ cases:
   cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','log4cpp-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
   timeout: 120
 - name: log4cpp-config-version
-  description: log4cpp-config 自报版本必须包含申报版本号
+  description: log4cpp-config 自报版本(上游脚本固定输出 API 系列号 1.1，不含补丁号)必须与申报版本一致或为其点分前缀
   category: smoke
-  cmd: log4cpp-config --version | grep -F "${PKG_VERSION}"
+  cmd: |
+    v=$(log4cpp-config --version 2>&1); rc=$?
+    echo "log4cpp-config --version rc=$rc output=[$v] PKG_VERSION=$PKG_VERSION"
+    if [ $rc -ne 0 ] || [ -z "$v" ]; then echo "FAIL: log4cpp-config --version produced no version"; exit 1; fi
+    case "$PKG_VERSION" in "$v"|"$v".*) echo "reported version consistent with PKG_VERSION"; exit 0;; *) echo "FAIL: reported [$v] inconsistent with PKG_VERSION [$PKG_VERSION]"; exit 1;; esac
   timeout: 60
 - name: log4cpp-config-toolchain
   description: log4cpp-config 输出的头文件目录指向真实存在的 Category.hh，且链接参数引用 log4cpp 库
