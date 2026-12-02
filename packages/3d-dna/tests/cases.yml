@@ -1,0 +1,22 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: Verify the installed 3d-dna package version matches PKG_VERSION
+  category: functional
+  cmd: 'ls "$CONDA_PREFIX/conda-meta/3d-dna-${PKG_VERSION}-"*.json >/dev/null 2>&1'
+  timeout: 60
+- name: package-integrity
+  description: Verify all files declared in conda metadata exist on disk
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','3d-dna-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: wrapper-help
+  description: Verify the 3d-dna entrypoint resolves to run-asm-pipeline.sh and prints usage
+  category: smoke
+  cmd: '3d-dna -h 2>&1 | grep -q "3D de novo assembly"'
+  timeout: 60
+- name: cprops-generation
+  description: Generate a sorted cprops file from a synthetic two-contig FASTA using the packaged gawk utility and assert contig ordering and lengths
+  category: functional
+  cmd: 'd=$(mktemp -d); printf ">ctg2\nACGTACGTACGTACGTACGTACGTACGTACGT\n>ctg1\nACGTACGTACGTACGTACGT\n" > "$d/in.fa"; gawk -f "$CONDA_PREFIX/share/3d-dna/utils/generate-sorted-cprops-file.awk" "$d/in.fa" > "$d/out.cprops"; grep -q "ctg2 1 32" "$d/out.cprops" && grep -q "ctg1 2 20" "$d/out.cprops"; rc=$?; rm -rf "$d"; exit $rc'
+  timeout: 60
