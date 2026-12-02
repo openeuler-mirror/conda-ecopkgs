@@ -18,10 +18,10 @@ cases:
 - name: python-api-displacements
   description: 通过 Python API 构造硅原胞并生成位移超胞
   category: functional
-  cmd: python3 -c "from phonopy import Phonopy; from phonopy.structure.atoms import PhonopyAtoms; cell=PhonopyAtoms(symbols=['Si','Si'], scaled_positions=[[0,0,0],[0.25,0.25,0.25]], cell=[[0,2.735,2.735],[2.735,0,2.735],[2.735,2.735,0]]); ph=Phonopy(cell, supercell_matrix=[[2,0,0],[0,2,0],[0,0,2]]); ph.generate_displacements(distance=0.03); n=len(ph.supercells_with_displacements); sc=ph.get_supercell(); assert n>0, 'no displacement supercells'; assert len(sc)==16, 'unexpected supercell atom count'; print('displacements', n, 'supercell-atoms', len(sc))"
+  cmd: python3 -c "from phonopy import Phonopy; from phonopy.structure.atoms import PhonopyAtoms; cell=PhonopyAtoms(symbols=['Si','Si'], scaled_positions=[[0,0,0],[0.25,0.25,0.25]], cell=[[0,2.735,2.735],[2.735,0,2.735],[2.735,2.735,0]]); ph=Phonopy(cell, supercell_matrix=[[2,0,0],[0,2,0],[0,0,2]]); ph.generate_displacements(distance=0.03); n=len(ph.supercells_with_displacements); sc=ph.supercell; assert n>0, 'no displacement supercells'; assert len(sc)==16, 'unexpected supercell atom count'; print('displacements', n, 'supercell-atoms', len(sc))"
   timeout: 120
 - name: cli-generate-displacements
-  description: 使用 phonopy 命令行从 POSCAR 生成位移超胞并输出 disp.yaml
+  description: 使用 phonopy-init 命令行从 POSCAR 生成位移超胞并输出 phonopy_disp.yaml
   category: functional
-  cmd: t=$(mktemp -d); printf 'Si\n1.0\n0 2.735 2.735\n2.735 0 2.735\n2.735 2.735 0\nSi\n2\nDirect\n0 0 0\n0.25 0.25 0.25\n' > "$t/POSCAR"; (cd "$t" && phonopy -d --dim="2 2 2" -c POSCAR >/dev/null 2>&1 && test -f disp.yaml && test -n "$(ls POSCAR-0* 2>/dev/null)" && echo 'phonopy-cli-displacements-ok'); s=$?; rm -rf "$t"; exit $s
+  cmd: t=$(mktemp -d); printf 'Si\n1.0\n0 2.735 2.735\n2.735 0 2.735\n2.735 2.735 0\nSi\n2\nDirect\n0 0 0\n0.25 0.25 0.25\n' > "$t/POSCAR"; (cd "$t" && phonopy-init -d --dim="2 2 2" -c POSCAR >/dev/null 2>&1 && test -f phonopy_disp.yaml && test -n "$(ls POSCAR-0* 2>/dev/null)" && echo 'phonopy-cli-displacements-ok'); s=$?; rm -rf "$t"; exit $s
   timeout: 120
