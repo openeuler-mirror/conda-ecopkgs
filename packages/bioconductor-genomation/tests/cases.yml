@@ -17,7 +17,30 @@ cases:
   cmd: Rscript -e 'v <- as.character(packageVersion("genomation")); cat(v, "\n"); stopifnot(v == Sys.getenv("PKG_VERSION"))'
   timeout: 120
 - name: bed-scorematrix-binning
-  description: 加载 genomation，将临时 BED 读成 GRanges 并用 ScoreMatrixBin 对窗口分箱打分，断言返回 ScoreMatrix、1 行 10 列且数值有限
+  description: 加载 genomation，用 5 列 BED 读入 10 段各覆盖一个 50bp bin 的区间（铺满 1-500 窗口）。原用例失败根因有二：readBed 对 4 列 BED 会按 score 在第 5 列解析而报列数不足；且 ScoreMatrixBin 的 constrainRanges 要求 target 覆盖到窗口末端。修复后以 weight.col="score" 按分值加权分箱，断言返回 1 行 10 列 ScoreMatrix、数值有限且第 i 箱恰为 i（1..10），失败时把报错与实际矩阵值打印到输出末尾
   category: functional
-  cmd: Rscript -e 'library(genomation); library(GenomicRanges); bed <- tempfile(fileext=".bed"); writeLines(c("chr1\t100\t150\t1","chr1\t200\t250\t2","chr1\t300\t350\t3"), bed); gr <- readBed(bed); stopifnot(inherits(gr,"GRanges"), length(gr)==3); w <- GRanges("chr1", IRanges(1,500), strand="+"); sm <- ScoreMatrixBin(target=gr, windows=w, bin.num=10, strand.aware=FALSE); stopifnot(inherits(sm,"ScoreMatrix"), nrow(sm)==1, ncol(sm)==10, all(is.finite(sm))); unlink(bed); cat("genomation functional ok\n")'
+  cmd: |
+    Rscript -e '
+    sm <- NULL
+    ok <- tryCatch({
+      suppressWarnings(suppressMessages(library(genomation)))
+      suppressWarnings(suppressMessages(library(GenomicRanges)))
+      bed <- tempfile(fileext=".bed")
+      writeLines(paste("chr1", seq(0,450,by=50), seq(50,500,by=50), paste0("r",1:10), 1:10, sep="\t"), bed)
+      gr <- suppressMessages(readBed(bed))
+      stopifnot(inherits(gr,"GRanges"), length(gr)==10)
+      w <- GRanges("chr1", IRanges(1,500), strand="+")
+      sm <- suppressWarnings(ScoreMatrixBin(target=gr, windows=w, bin.num=10, strand.aware=FALSE, weight.col="score"))
+      stopifnot(inherits(sm,"ScoreMatrix"), nrow(sm)==1, ncol(sm)==10, all(is.finite(sm)))
+      stopifnot(all(as.numeric(sm[1,]) == 1:10))
+      unlink(bed)
+      cat("genomation functional ok: bins =", as.numeric(sm[1,]), "\n")
+      TRUE
+    }, error=function(e){
+      cat("bed-scorematrix-binning FAILED:", conditionMessage(e), "\n")
+      if (!is.null(sm)) cat("actual ScoreMatrix row:", as.numeric(sm[1,]), "\n")
+      FALSE
+    })
+    if (!ok) quit(status=1)
+    '
   timeout: 300
