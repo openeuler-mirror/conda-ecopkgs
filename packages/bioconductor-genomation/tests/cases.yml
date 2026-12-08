@@ -11,3 +11,13 @@ cases:
   category: functional
   cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','bioconductor-genomation-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
   timeout: 120
+- name: r-package-version
+  description: 在 R 内加载 genomation 后 packageVersion 必须等于申报版本
+  category: smoke
+  cmd: Rscript -e 'v <- as.character(packageVersion("genomation")); cat(v, "\n"); stopifnot(v == Sys.getenv("PKG_VERSION"))'
+  timeout: 120
+- name: bed-scorematrix-binning
+  description: 加载 genomation，将临时 BED 读成 GRanges 并用 ScoreMatrixBin 对窗口分箱打分，断言返回 ScoreMatrix、1 行 10 列且数值有限
+  category: functional
+  cmd: Rscript -e 'library(genomation); library(GenomicRanges); bed <- tempfile(fileext=".bed"); writeLines(c("chr1\t100\t150\t1","chr1\t200\t250\t2","chr1\t300\t350\t3"), bed); gr <- readBed(bed); stopifnot(inherits(gr,"GRanges"), length(gr)==3); w <- GRanges("chr1", IRanges(1,500), strand="+"); sm <- ScoreMatrixBin(target=gr, windows=w, bin.num=10, strand.aware=FALSE); stopifnot(inherits(sm,"ScoreMatrix"), nrow(sm)==1, ncol(sm)==10, all(is.finite(sm))); unlink(bed); cat("genomation functional ok\n")'
+  timeout: 300
