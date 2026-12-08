@@ -16,7 +16,7 @@ cases:
   cmd: 'apptainer version | grep -F "${PKG_VERSION}"'
   timeout: 120
 - name: apptainer-config
-  description: apptainer config global 能正常解析并输出合并后的全局配置
+  description: apptainer config global 能正常解析全局配置并读取 allow setuid 指令
   category: functional
-  cmd: 'apptainer config global | grep -q "allow setuid"'
+  cmd: 'apptainer config global --get "allow setuid" | grep -qx yes'
   timeout: 120
