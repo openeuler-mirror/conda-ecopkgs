@@ -1,0 +1,37 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: python3 --version 报告的完整版本必须等于申报版本
+  category: smoke
+  cmd: "test \"$(python3 --version 2>&1)\" = \"Python ${PKG_VERSION}\""
+  timeout: 60
+- name: version-runtime
+  description: 运行时 sys.version 必须包含申报版本号
+  category: smoke
+  cmd: "python3 -c \"import os,sys; assert os.environ['PKG_VERSION'] in sys.version, (sys.version, os.environ['PKG_VERSION']); print(sys.version.split()[0])\""
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的 python 包内文件必须完整落盘
+  category: functional
+  cmd: "python3 -c \"import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','python-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)\""
+  timeout: 120
+- name: functional-compute
+  description: 解释器执行整数运算与 math 库 API 后应得到预期结果
+  category: functional
+  cmd: "python3 -c \"import math; d={'a':[1,2,3]}; assert sum(d['a'])==6 and math.isqrt(144)==12 and math.factorial(5)==120; print('compute-ok')\""
+  timeout: 120
+- name: functional-hashlib
+  description: 内置 hashlib 计算 abc 的 SHA-256 必须等于标准摘要
+  category: functional
+  cmd: "python3 -c \"import hashlib; assert hashlib.sha256(b'abc').hexdigest()=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'; print('hashlib-ok')\""
+  timeout: 120
+- name: functional-zlib
+  description: 内置 C 扩展 zlib 压缩后再解压必须无损还原数据
+  category: functional
+  cmd: "python3 -c \"import zlib; data=b'python-functional-probe'*100; assert zlib.decompress(zlib.compress(data))==data; print('zlib-ok')\""
+  timeout: 120
+- name: functional-compile-run
+  description: 写临时脚本并执行，sum(range(10)) 的输出必须为 45
+  category: functional
+  cmd: "t=$(mktemp -d); echo \"print(sum(range(10)))\" > \"$t/a.py\"; python3 \"$t/a.py\" > \"$t/out\" 2>&1; grep -qx 45 \"$t/out\"; r=$?; rm -rf \"$t\"; exit $r"
+  timeout: 120
