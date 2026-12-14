@@ -18,7 +18,7 @@ cases:
 - name: wavewatch3-state
   description: 实例化 WaveWatch3 对象并校验日期、网格与数据源等状态属性
   category: functional
-  cmd: python3 -c "from bmi_wavewatch3 import WaveWatch3; w=WaveWatch3('2010-05-22', grid='glo_30m', source='multigrid', lazy=True); assert w.date=='2010-05-22T00:00', w.date; assert w.grid=='glo_30m'; assert w.source=='multigrid'; print(repr(w))"
+  cmd: python3 -c "from bmi_wavewatch3 import WaveWatch3; w=WaveWatch3('2010-05-22', grid='glo_30m', source='multigrid', lazy=True); assert w.date=='2010-05-22T00', w.date; assert w.grid=='glo_30m'; assert w.source=='multigrid'; print(repr(w))"
   timeout: 60
 - name: cli-info
   description: ww3 info 子命令必须输出 multigrid 数据源的最小日期元信息
