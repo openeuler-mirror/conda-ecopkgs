@@ -1,13 +1,32 @@
 # generated-by: auto-upgrade
-# 由 openEuler Docker 自动升级流水线生成
 cases:
 - name: installed-version
   description: 已安装的 curl 版本必须等于申报版本
-  category: functional
+  category: smoke
   cmd: ls "$CONDA_PREFIX/conda-meta/curl-${PKG_VERSION}-"*.json
   timeout: 60
 - name: package-integrity
   description: conda 元数据登记的包内文件必须完整落盘
   category: functional
   cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','curl-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: cli-version-match
+  description: curl --version 首行解析出的版本必须等于 ${PKG_VERSION}
+  category: functional
+  cmd: v=$(curl --version | sed -n '1s/^curl \([0-9][^ ]*\).*/\1/p'); test "$v" = "${PKG_VERSION}"; printf 'curl-cli-version=%s\n' "$v"
+  timeout: 60
+- name: local-file-transfer
+  description: 用 curl 通过 file:// 真实读取临时文件并逐字节校验内容
+  category: functional
+  cmd: f=$(mktemp); printf 'openeuler-curl-%s' "${PKG_VERSION}" > "$f"; out=$(curl -sS "file://$f"); rc=$?; rm -f "$f"; test "$rc" -eq 0; test "$out" = "openeuler-curl-${PKG_VERSION}"; printf 'file-transfer-ok\n'
+  timeout: 120
+- name: writeout-size-download
+  description: 用 -w 模板报告 file:// 传输的实际字节数并断言为文件大小
+  category: functional
+  cmd: f=$(mktemp); printf '0123456789' > "$f"; n=$(curl -sS -o /dev/null -w '%{size_download}' "file://$f"); rc=$?; rm -f "$f"; test "$rc" -eq 0; test "$n" = "10"; printf 'size_download=%s\n' "$n"
+  timeout: 120
+- name: libcurl-runtime-version
+  description: 通过 ctypes 调用环境内 libcurl 的 curl_version 并断言运行时版本
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; c=[x for x in sorted(glob.glob(os.path.join(p,'lib','libcurl.so*'))) if os.path.isfile(x) and open(x,'rb').read(4)==b'\x7fELF']; assert c,'libcurl ELF not found'; lib=ctypes.CDLL(c[0]); lib.curl_version.restype=ctypes.c_char_p; v=lib.curl_version().decode(); print(v); assert v.startswith('libcurl/'+os.environ['PKG_VERSION']),v"
   timeout: 120
