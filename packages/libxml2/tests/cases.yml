@@ -1,0 +1,32 @@
+# generated-by: auto-upgrade
+cases:
+- name: installed-version
+  description: conda 元数据中登记的 libxml2 版本必须与申报版本一致
+  category: smoke
+  cmd: ls "$CONDA_PREFIX/conda-meta/libxml2-${PKG_VERSION}-"*.json >/dev/null
+  timeout: 60
+- name: package-integrity
+  description: conda 元数据登记的包内文件必须完整落盘
+  category: functional
+  cmd: python3 -c "import glob,json,os,sys; p=os.environ['CONDA_PREFIX']; m=glob.glob(os.path.join(p,'conda-meta','libxml2-'+os.environ['PKG_VERSION']+'-*.json')); f=json.load(open(m[0]))['files']; missing=[x for x in f if not os.path.lexists(os.path.join(p,x))]; print('checked',len(f),'files; missing',len(missing)); [print('missing',x) for x in missing[:20]]; sys.exit(1 if missing else 0)"
+  timeout: 120
+- name: xml2-config-version
+  description: xml2-config --version 自报版本必须等于申报版本
+  category: smoke
+  cmd: v=$(xml2-config --version) && test "$v" = "${PKG_VERSION}" && printf 'xml2-config-version=%s\n' "$v"
+  timeout: 60
+- name: pkgconfig-version
+  description: 安装的 libxml-2.0.pc 元数据版本必须等于申报版本
+  category: smoke
+  cmd: python3 -c "import os; p=os.path.join(os.environ['CONDA_PREFIX'],'lib','pkgconfig','libxml-2.0.pc'); v=[l.split(':',1)[1].strip() for l in open(p) if l.startswith('Version:')][0]; assert v==os.environ['PKG_VERSION'],'libxml-2.0.pc %s != %s'%(v,os.environ['PKG_VERSION']); print('libxml2 pkgconfig version',v)"
+  timeout: 60
+- name: xmllint-parse-and-reject
+  description: xmllint 用 XPath 提取合法 XML 文本，并拒绝畸形 XML(非零退出)
+  category: functional
+  cmd: d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && printf '%s' '<root><item id="7">hello</item></root>' > "$d/a.xml" && out=$(xmllint --xpath 'string(/root/item)' "$d/a.xml") && test "$out" = hello && printf '%s' '<root><unclosed></root>' > "$d/bad.xml" && ! xmllint --noout "$d/bad.xml" >/dev/null 2>&1 && echo xmllint-functional-ok
+  timeout: 120
+- name: capi-parse-roundtrip
+  description: 通过 C API 校验 xmlParserVersion 与申报版本一致，并用 xmlReadMemory 解析文档取出节点内容
+  category: functional
+  cmd: python3 -c "import ctypes,glob,os; p=os.environ['CONDA_PREFIX']; libs=sorted(glob.glob(os.path.join(p,'lib','libxml2.so*'))); assert libs,'libxml2 shared library not found'; L=ctypes.CDLL(libs[0]); v=ctypes.c_char_p.in_dll(L,'xmlParserVersion').value.decode(); assert v.startswith(os.environ['PKG_VERSION']),('xmlParserVersion',v); L.xmlReadMemory.restype=ctypes.c_void_p; L.xmlReadMemory.argtypes=[ctypes.c_char_p,ctypes.c_int,ctypes.c_char_p,ctypes.c_char_p,ctypes.c_int]; L.xmlDocGetRootElement.restype=ctypes.c_void_p; L.xmlDocGetRootElement.argtypes=[ctypes.c_void_p]; L.xmlNodeGetContent.restype=ctypes.c_void_p; L.xmlNodeGetContent.argtypes=[ctypes.c_void_p]; L.xmlFree.restype=None; L.xmlFree.argtypes=[ctypes.c_void_p]; L.xmlFreeDoc.restype=None; L.xmlFreeDoc.argtypes=[ctypes.c_void_p]; doc=L.xmlReadMemory(b'<root>hello</root>',18,None,None,0); assert doc,'xmlReadMemory failed'; root=L.xmlDocGetRootElement(doc); assert root,'no root element'; c=L.xmlNodeGetContent(root); assert c,'no content'; txt=ctypes.string_at(c); L.xmlFree(c); L.xmlFreeDoc(doc); assert txt==b'hello',('content',txt); print('libxml2 C API ok version=%s content=%s'%(v,txt.decode()))"
+  timeout: 120
